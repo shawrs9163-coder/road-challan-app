@@ -128,12 +128,43 @@
       overflow-y: auto
     }
 
-/* SIGNATURE UPLOAD */
-.sig-box{border:2px dashed var(--border);border-radius:10px;padding:12px 16px;text-align:center;cursor:pointer;background:var(--card);transition:border-color .2s;position:relative;margin-bottom:8px}
-.sig-box:hover{border-color:var(--accent)}
-.sig-box img{max-height:83px;max-width:280px;object-fit:contain;display:none;margin:0 auto}
-.sig-box p{font-size:12px;color:var(--muted);margin-top:4px}
-.sig-clear{display:none;background:none;border:1px solid #3a2020;color:var(--red);border-radius:7px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:10px}
+    .ws-logo {
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px
+    }
+
+    .sig-box:hover {
+      border-color: var(--accent)
+    }
+
+    .sig-box img {
+      max-height: 83px;
+      max-width: 280px;
+      object-fit: contain;
+      display: none;
+      margin: 0 auto
+    }
+
+    .sig-box p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px
+    }
+
+    .sig-clear {
+      display: none;
+      background: none;
+      border: 1px solid #3a2020;
+      color: var(--red);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 11px;
+      cursor: pointer;
+      margin-bottom: 10px
+    }
 
     .ws-logo b {
       color: var(--gold)
@@ -560,8 +591,8 @@
     }
 
     .sig-box img {
-      max-height: 55px;
-      max-width: 220px;
+      max-height: 83px;
+      max-width: 280px;
       object-fit: contain;
       display: none;
       margin: 0 auto
@@ -573,16 +604,45 @@
       margin-top: 4px
     }
 
-    .sig-clear {
+    .sig-ctrl {
       display: none;
+      margin-bottom: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px
+    }
+
+    .sig-ctrl-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap
+    }
+
+    .sig-save {
+      background: var(--gold);
+      color: #111;
+      color-scheme: light;
+      border: none;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer
+    }
+
+    .sig-clear {
       background: none;
       border: 1px solid #3a2020;
       color: var(--red);
       border-radius: 7px;
       padding: 4px 10px;
       font-size: 11px;
-      cursor: pointer;
-      margin-bottom: 10px
+      cursor: pointer
     }
 
     /* CHIPS */
@@ -1324,7 +1384,18 @@
         <img id="sigimg" src="" alt="Uploaded signature" />
         <p id="sighint">📷 Tap to upload your signature image</p>
       </div>
-      <button type="button" class="sig-clear" id="sig-clear" onclick="clearSig(true)">✕ Remove signature</button>
+      <div class="sig-ctrl" id="sig-controls">
+        <div class="sig-ctrl-top">
+          <label for="sig-size" style="margin:0">Signature Size: <strong id="sig-size-val"
+              style="color:var(--accent)">90</strong>px</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" class="sig-save" id="sig-save" onclick="saveDefaultSig()">💾 Save</button>
+            <button type="button" class="sig-clear" id="sig-clear" onclick="clearSig(true)">✕ Remove</button>
+          </div>
+        </div>
+        <input type="range" id="sig-size" name="sig-size" min="40" max="220" step="2" value="90"
+          oninput="onSigSizeInput(this.value)" style="width:100%;accent-color:var(--accent);margin:0" />
+      </div>
 
       <div class="sec">Materials List</div>
       <div class="mats" id="mats"></div>
@@ -1471,6 +1542,9 @@
           <input type="range" id="s-stampsize" min="10" max="40" step="1" value="13"
             oninput="document.getElementById('s-stampsize-val').textContent=this.value;saveSettings()"
             style="width:100%;accent-color:var(--accent);margin-bottom:10px" />
+          <label for="s-sigsize">Signature Image Size: <span id="s-sigsize-val">90</span>px</label>
+          <input type="range" id="s-sigsize" min="40" max="220" step="2" value="90" oninput="onSigSizeInput(this.value)"
+            style="width:100%;accent-color:var(--accent);margin-bottom:10px" />
           <button type="button" class="btn b-rst" style="font-size:12px" onclick="resetSettings()">↺ Reset to
             Defaults</button>
         </div>
@@ -1548,32 +1622,32 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="nfe-paper.js?v=11"></script>
-<script>
-const DEFAULT_CAT=[
-  {n:'LED Board',u:'Pcs',f:6},{n:'Iron Module Gate',u:'Set',f:6},{n:'SMPS',u:'Pcs',f:6},
-  {n:'12V Transformer',u:'Pcs',f:5},{n:'Cable',u:'Coil',f:5},{n:'Aluminium Wire',u:'Coil',f:5},
-  {n:'LED Module Tree',u:'Pcs',f:4},{n:'Module Jhalar',u:'Pcs',f:4},{n:'LED Metal',u:'Pcs',f:4},{n:'12mm Wire',u:'Coil',f:4},
-  {n:'Iron Pipe',u:'Pcs',f:3},{n:'Mechanical (Full Set)',u:'Set',f:3},{n:'Ladder',u:'Pcs',f:3},
-  {n:'LED Street Light',u:'Pcs',f:2},{n:'LED Module Trolley Set',u:'Set',f:2},{n:'40W LED Tube',u:'Pcs',f:2},
-  {n:'Sodium Pole Light',u:'Pcs',f:2},{n:'Gear Box',u:'Pcs',f:2},{n:'Pole Box',u:'Pcs',f:2},
-  {n:'RGB Dropping',u:'Pcs',f:2},{n:'LED Belt',u:'Mtr',f:2},{n:'LED Diamond',u:'Pcs',f:2},
-  {n:'LED Small Bell',u:'Pcs',f:2},{n:'LED Big Bell',u:'Pcs',f:2},{n:'LED Star',u:'Pcs',f:2},
-  {n:'1.5mm Copper Wire',u:'Coil',f:2},
-  {n:'300A Panel',u:'Pcs',f:1},{n:'250W Amplifier',u:'Pcs',f:1},{n:'Iron Tast',u:'Pcs',f:1},
-  {n:'Metal Poll',u:'Pcs',f:1},{n:'1000W Twin Metal',u:'Pcs',f:1},{n:'200W LED Metal',u:'Pcs',f:1},
-  {n:'400W Metal',u:'Pcs',f:1}
-];
-const UNITS=['Pcs','Set','Coil','Mtr','Box','Roll','Kg','Ltr','Pair','Unit'];
-let CAT=[];
-let mats=[];
-let sig='';
-let challans=[];
-let cnt=0;
-let editingId=null;
-let wsCode = localStorage.getItem('ws_code') || null;
-let _unsubChallans = null;
-let _toastTimer = null;
+  <script src="nfe-paper.js?v=12"></script>
+  <script>
+    const DEFAULT_CAT = [
+      { n: 'LED Board', u: 'Pcs', f: 6 }, { n: 'Iron Module Gate', u: 'Set', f: 6 }, { n: 'SMPS', u: 'Pcs', f: 6 },
+      { n: '12V Transformer', u: 'Pcs', f: 5 }, { n: 'Cable', u: 'Coil', f: 5 }, { n: 'Aluminium Wire', u: 'Coil', f: 5 },
+      { n: 'LED Module Tree', u: 'Pcs', f: 4 }, { n: 'Module Jhalar', u: 'Pcs', f: 4 }, { n: 'LED Metal', u: 'Pcs', f: 4 }, { n: '12mm Wire', u: 'Coil', f: 4 },
+      { n: 'Iron Pipe', u: 'Pcs', f: 3 }, { n: 'Mechanical (Full Set)', u: 'Set', f: 3 }, { n: 'Ladder', u: 'Pcs', f: 3 },
+      { n: 'LED Street Light', u: 'Pcs', f: 2 }, { n: 'LED Module Trolley Set', u: 'Set', f: 2 }, { n: '40W LED Tube', u: 'Pcs', f: 2 },
+      { n: 'Sodium Pole Light', u: 'Pcs', f: 2 }, { n: 'Gear Box', u: 'Pcs', f: 2 }, { n: 'Pole Box', u: 'Pcs', f: 2 },
+      { n: 'RGB Dropping', u: 'Pcs', f: 2 }, { n: 'LED Belt', u: 'Mtr', f: 2 }, { n: 'LED Diamond', u: 'Pcs', f: 2 },
+      { n: 'LED Small Bell', u: 'Pcs', f: 2 }, { n: 'LED Big Bell', u: 'Pcs', f: 2 }, { n: 'LED Star', u: 'Pcs', f: 2 },
+      { n: '1.5mm Copper Wire', u: 'Coil', f: 2 },
+      { n: '300A Panel', u: 'Pcs', f: 1 }, { n: '250W Amplifier', u: 'Pcs', f: 1 }, { n: 'Iron Tast', u: 'Pcs', f: 1 },
+      { n: 'Metal Poll', u: 'Pcs', f: 1 }, { n: '1000W Twin Metal', u: 'Pcs', f: 1 }, { n: '200W LED Metal', u: 'Pcs', f: 1 },
+      { n: '400W Metal', u: 'Pcs', f: 1 }
+    ];
+    const UNITS = ['Pcs', 'Set', 'Coil', 'Mtr', 'Box', 'Roll', 'Kg', 'Ltr', 'Pair', 'Unit'];
+    let CAT = [];
+    let mats = [];
+    let sig = '';
+    let challans = [];
+    let cnt = 0;
+    let editingId = null;
+    let wsCode = localStorage.getItem('ws_code') || null;
+    let _unsubChallans = null;
+    let _toastTimer = null;
 
     const DEFAULT_SETTINGS = {
       name: 'New Friends Electric',
@@ -1594,7 +1668,8 @@ let _toastTimer = null;
       cHl: '#ffe87a',
       cStamp: '#b00000',
       fontSize: 14,
-      stampSize: 13
+      stampSize: 13,
+      sigSize: 90
     };
 
     function lsGet(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; } }
@@ -1800,6 +1875,8 @@ let _toastTimer = null;
       settings.cStamp = document.getElementById('s-c-stamp').value;
       settings.fontSize = parseInt(document.getElementById('s-fontsize').value, 10) || 14;
       settings.stampSize = parseInt(document.getElementById('s-stampsize').value, 10) || 13;
+      settings.sigSize = nfeClampSigSize(document.getElementById('s-sigsize').value);
+      syncSigSizeUI(settings.sigSize);
       lsSet('challan_settings', settings);
       render();
     }
@@ -1826,6 +1903,7 @@ let _toastTimer = null;
       document.getElementById('s-fontsize-val').textContent = settings.fontSize || 14;
       document.getElementById('s-stampsize').value = settings.stampSize || 13;
       document.getElementById('s-stampsize-val').textContent = settings.stampSize || 13;
+      syncSigSizeUI(settings.sigSize);
     }
 
     function resetSettings() {
@@ -1906,23 +1984,53 @@ let _toastTimer = null;
     if (window._syncPending) window.startFirebaseSync();
 
     // ── SIGNATURE ──────────────────────────────────────────────
-    function setSigUI(dataUrl) {
+    let sigSize = nfeGetSigSize();
+    function syncSigSizeUI(val) {
+      sigSize = nfeClampSigSize(val);
+      settings.sigSize = sigSize;
+      document.getElementById('sig-size').value = sigSize;
+      document.getElementById('sig-size-val').textContent = sigSize;
+      document.getElementById('s-sigsize').value = sigSize;
+      document.getElementById('s-sigsize-val').textContent = sigSize;
+    }
+    function setSigUI(dataUrl, size) {
       sig = dataUrl || '';
+      if (size !== undefined) syncSigSizeUI(size);
       const img = document.getElementById('sigimg');
       const hint = document.getElementById('sighint');
-      const clr = document.getElementById('sig-clear');
+      const ctrls = document.getElementById('sig-controls');
       if (sig) {
         img.src = sig; img.style.display = 'block';
         hint.textContent = '✅ Loaded – tap to change';
-        clr.style.display = 'inline-block';
+        ctrls.style.display = 'block';
       } else {
         img.removeAttribute('src'); img.style.display = 'none';
         hint.textContent = '📷 Tap to upload your signature image';
-        clr.style.display = 'none';
+        ctrls.style.display = 'none';
         document.getElementById('sigfile').value = '';
       }
     }
-    function clearSig(redraw = false) { setSigUI(''); if (redraw) render(); }
+    function onSigSizeInput(val) {
+      syncSigSizeUI(val);
+      nfeSaveSigSize(sigSize);
+      render();
+    }
+    function saveDefaultSig() {
+      const res = nfeSaveDefaultSig(sig, sigSize);
+      if (res.ok) {
+        const btn = document.getElementById('sig-save');
+        btn.textContent = '✅ Saved';
+        setTimeout(() => { btn.textContent = '💾 Save'; }, 1800);
+        toast('✅ Signature & size (' + res.size + 'px) saved!');
+      } else {
+        toast('Size saved (' + res.size + 'px), image too large for browser storage', true);
+      }
+    }
+    function clearSig(redraw = false) {
+      nfeSaveDefaultSig('', sigSize);
+      setSigUI('');
+      if (redraw) render();
+    }
     function loadSig(e) {
       const f = e.target.files[0]; if (!f) return;
       const r = new FileReader();
@@ -2227,6 +2335,7 @@ let _toastTimer = null;
         no,
         date: c.date,
         sigImg,
+        sigSize: c.sigSize ?? s.sigSize ?? sigSize,
         stamp: s.stamp || 'NOT FOR SALE\nONLY DISPLAY',
         leftSign: 'Received By (Name & Sign)',
         body: `<div style="font-size:${fs}px;line-height:1.8"><div>${fill(s.body1)}</div><div>${fill(s.body2)}</div><div>Driver Name: ____________________ &nbsp; Driver Phone: ________________</div><div>${fill(s.body3)}</div></div>` + nfeTable(heads, rows)
@@ -2238,7 +2347,7 @@ let _toastTimer = null;
       const activeNo = no || (editingId ? (challans.find(x => x.id === editingId)?.challanNo || 'Preview') : 'Preview');
       document.getElementById('paper').innerHTML = buildChallanPaper(
         getS(),
-        { vehicleNo: v('vno'), fromCity: v('from'), toCity: v('to'), occasion: v('occ'), date: fmtDate(v('dt')), materials: mats },
+        { vehicleNo: v('vno'), fromCity: v('from'), toCity: v('to'), occasion: v('occ'), date: fmtDate(v('dt')), materials: mats, sigSize },
         activeNo,
         sig
       );
@@ -2266,7 +2375,7 @@ let _toastTimer = null;
             const updated = {
               ...challans[idx], vehicleNo: v('vno'), fromCity: v('from'), toCity: v('to'),
               occasion: v('occ') || 'Mela', date: fmtDate(v('dt')),
-              materials: JSON.parse(JSON.stringify(mats)), sig,
+              materials: JSON.parse(JSON.stringify(mats)), sig, sigSize,
               settings: overrideOn ? getS() : null
             };
             setSyncStatus('syncing');
@@ -2282,7 +2391,7 @@ let _toastTimer = null;
           id: Date.now().toString(), challanNo: no, vehicleNo: v('vno'),
           fromCity: v('from'), toCity: v('to'), occasion: v('occ') || 'Mela',
           date: fmtDate(v('dt')), materials: JSON.parse(JSON.stringify(mats)),
-          sig, settings: overrideOn ? getS() : null,
+          sig, sigSize, settings: overrideOn ? getS() : null,
           createdAt: Date.now()
         };
         setSyncStatus('syncing');
@@ -2369,7 +2478,7 @@ let _toastTimer = null;
       document.getElementById('occ').value = c.occasion || '';
       document.getElementById('dt').value = rawDate;
       mats = normalizeMats(JSON.parse(JSON.stringify(c.materials || [])));
-      setSigUI(c.sig || '');
+      setSigUI(c.sig || '', c.sigSize ?? nfeGetSigSize());
       const ovToggle = document.getElementById('override-toggle');
       if (c.settings) {
         ovToggle.checked = true;
@@ -2407,7 +2516,7 @@ let _toastTimer = null;
       document.getElementById('occ').value = c.occasion || '';
       document.getElementById('dt').value = localYMD();
       mats = normalizeMats(JSON.parse(JSON.stringify(c.materials || [])));
-      setSigUI(c.sig || '');
+      setSigUI(c.sig || nfeGetSavedSig(), c.sigSize ?? nfeGetSigSize());
       document.getElementById('override-toggle').checked = false;
       toggleOverride(false);
       renderMats();
@@ -2435,7 +2544,7 @@ let _toastTimer = null;
       document.getElementById('occ').value = '';
       document.getElementById('dt').value = localYMD();
       mats = [];
-      clearSig(false);
+      setSigUI(nfeGetSavedSig(), nfeGetSigSize());
       document.getElementById('override-toggle').checked = false;
       toggleOverride(false);
       editingId = null;
@@ -2458,6 +2567,7 @@ let _toastTimer = null;
     function closeMod() { document.getElementById('mbg').classList.remove('open'); }
 
     loadSettingsUI();
+    setSigUI(nfeGetSavedSig(), nfeGetSigSize());
     renderMats();
     document.getElementById('hcount').textContent = challans.length;
     addEventListener('load', () => render());

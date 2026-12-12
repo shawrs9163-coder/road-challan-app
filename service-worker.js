@@ -1,9 +1,9 @@
-const CACHE_NAME = 'nfe-billing-v12';
+const CACHE_NAME = 'nfe-billing-v13';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './billdoc.html',
-  './nfe-paper.js?v=11',
+  './nfe-paper.js?v=12',
   './manifest.json',
   './icon-192.png',
   './icon-512.png'

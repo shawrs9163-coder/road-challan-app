@@ -53,7 +53,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .sig-box:hover{border-color:var(--accent)}
 .sig-box img{max-height:83px;max-width:280px;object-fit:contain;display:none;margin:0 auto}
 .sig-box p{font-size:12px;color:var(--muted);margin-top:4px}
-.sig-clear{display:none;background:none;border:1px solid #3a2020;color:var(--red);border-radius:7px;padding:4px 10px;font-size:11px;margin-bottom:10px}
+.sig-ctrl{display:none;margin-bottom:10px;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:9px 11px}
+.sig-ctrl-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.sig-save{background:var(--gold);color:#111;color-scheme:light;border:none;border-radius:7px;padding:4px 10px;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700}
+.sig-clear{background:none;border:1px solid #3a2020;color:var(--red);border-radius:7px;padding:4px 10px;font-size:11px}
 
 /* ITEM ROWS */
 .r{display:grid;grid-template-columns:minmax(0,1fr) 64px 78px 34px;gap:6px;margin-bottom:6px;align-items:center}
@@ -148,7 +151,16 @@ button:disabled{opacity:.4;cursor:not-allowed}
       <img id="sigimg" src="" alt="Uploaded signature"/>
       <p id="sighint">📷 Tap to upload signature image</p>
     </div>
-    <button type="button" class="sig-clear" id="sig-clear">✕ Remove signature</button>
+    <div class="sig-ctrl" id="sig-controls">
+      <div class="sig-ctrl-top">
+        <label for="sig-size" style="margin:0">Signature Size: <strong id="sig-size-val" style="color:var(--accent)">90</strong>px</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <button type="button" class="sig-save" id="sig-save">💾 Save</button>
+          <button type="button" class="sig-clear" id="sig-clear">✕ Remove</button>
+        </div>
+      </div>
+      <input type="range" id="sig-size" name="sig-size" min="40" max="220" step="2" value="90" style="width:100%;accent-color:var(--accent);margin:0"/>
+    </div>
 
     <div class="lbl">Items</div>
     <div id="rows"></div>
@@ -178,7 +190,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="nfe-paper.js?v=11"></script>
+<script src="nfe-paper.js?v=12"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {getFirestore,collection,doc,deleteDoc,onSnapshot,runTransaction,setDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -206,7 +218,7 @@ const esc=nfeEsc;
 let st={};
 try{st=JSON.parse(localStorage.getItem('challan_settings'))||{};}catch(e){}
 
-let items=[{n:'',q:'',r:''}],cur=null,list=[],busy=false,sig='',loadedOnce=false,_toastTimer=null;
+let items=[{n:'',q:'',r:''}],cur=null,list=[],busy=false,sig='',sigSize=nfeGetSigSize(),loadedOnce=false,_toastTimer=null;
 
 function toast(msg,isErr=false){
   const t=$('toast');
@@ -224,16 +236,21 @@ function setSyncStatus(state){
   else{dot.style.background='#ff4e4e';txt.textContent='Offline';}
 }
 
-function setSigUI(dataUrl){
+function setSigUI(dataUrl,size){
   sig=dataUrl||'';
+  if(size!==undefined){
+    sigSize=nfeClampSigSize(size);
+    $('sig-size').value=sigSize;
+    $('sig-size-val').textContent=sigSize;
+  }
   if(sig){
     $('sigimg').src=sig; $('sigimg').style.display='block';
     $('sighint').textContent='✅ Loaded – tap to change';
-    $('sig-clear').style.display='inline-block';
+    $('sig-controls').style.display='block';
   } else {
     $('sigimg').removeAttribute('src'); $('sigimg').style.display='none';
     $('sighint').textContent='📷 Tap to upload signature image';
-    $('sig-clear').style.display='none';
+    $('sig-controls').style.display='none';
     $('sigfile').value='';
   }
 }
@@ -244,7 +261,29 @@ $('sigfile').onchange=e=>{
   r.onload=ev=>{setSigUI(ev.target.result);draw();};
   r.readAsDataURL(f);
 };
-$('sig-clear').onclick=()=>{setSigUI('');draw();};
+$('sig-size').oninput=()=>{
+  sigSize=nfeClampSigSize($('sig-size').value);
+  $('sig-size-val').textContent=sigSize;
+  nfeSaveSigSize(sigSize);
+  st.sigSize=sigSize;
+  draw();
+};
+$('sig-save').onclick=()=>{
+  const res=nfeSaveDefaultSig(sig,sigSize);
+  st.sigSize=res.size;
+  if(res.ok){
+    $('sig-save').textContent='✅ Saved';
+    setTimeout(()=>{$('sig-save').textContent='💾 Save';},1800);
+    toast('✅ Signature & size ('+res.size+'px) saved!');
+  } else {
+    toast('Size saved ('+res.size+'px), image too large for browser storage',true);
+  }
+};
+$('sig-clear').onclick=()=>{
+  nfeSaveDefaultSig('',sigSize);
+  setSigUI('');
+  draw();
+};
 
 function hasUnsavedInput(){
   return Boolean($('cust').value.trim()||$('phone').value.trim()||$('addr').value.trim()||$('occ').value.trim()||$('note').value.trim()||$('gst').value.trim()||items.some(m=>m.n||m.q||m.r));
@@ -256,7 +295,7 @@ function fresh(skipConfirm=false){
   items=[{n:'',q:'',r:''}];
   F.forEach(f=>$(f).value='');
   $('date').value=new Date().toLocaleDateString('en-CA');
-  setSigUI('');
+  setSigUI(nfeGetSavedSig(),nfeGetSigSize());
   $('save').textContent='💾 Save';
   rows();
   renderHist();
@@ -301,6 +340,7 @@ function draw(){
     date:$('date').value.split('-').reverse().join('-'),
     leftSign:bill?'Customer Signature':'Accepted By (Customer)',
     sigImg:sig,
+    sigSize,
     body:`<div style="font-size:${Math.min(24,Math.max(12,parseInt(st.fontSize,10)||14))}px;line-height:1.8">Customer: <b>${esc($('cust').value)}</b> &nbsp; Phone: <b>${esc($('phone').value)}</b><br>Address / Venue: <b>${esc($('addr').value)}</b><br>Occasion: <b>${esc($('occ').value)}</b></div>`+
       nfeTable(['S.No.','Description','Qty','Rate (₹)','Amount (₹)'],tableRows,(gstPct?tr('Subtotal',money(sub))+tr('GST '+esc(gstPct)+'%',money(g)):'')+tr('Grand Total',money(sub+g)))+
       `<p style="font-size:13px;margin-top:10px">${esc($('note').value)}</p>`
@@ -355,7 +395,7 @@ $('save').onclick=async()=>{
   $('save').disabled=true;
   setSyncStatus('syncing');
   try{
-    const data={items:structuredClone(items),sig,createdAt:cur?.createdAt||Date.now()};
+    const data={items:structuredClone(items),sig,sigSize,createdAt:cur?.createdAt||Date.now()};
     F.forEach(f=>data[f]=$(f).value);
     const ref=doc(db,'workspaces',ws,COL,cur?.id||String(Date.now()));
     if(cur){
@@ -401,7 +441,7 @@ $('hist').onclick=async e=>{
     cur=d;
     F.forEach(f=>$(f).value=cur[f]||'');
     items=structuredClone(cur.items&&cur.items.length?cur.items:[{n:'',q:'',r:''}]);
-    setSigUI(cur.sig||'');
+    setSigUI(cur.sig||'',cur.sigSize??nfeGetSigSize());
     $('save').textContent='💾 Update';
     rows();
     renderHist();
