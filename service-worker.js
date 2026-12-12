@@ -1,6 +1,7 @@
-const CACHE_NAME = 'road-challan-v5';
+const CACHE_NAME = 'road-challan-v6';
 const STATIC_ASSETS = [
   './index.html',
+  './billdoc.html',
   './manifest.json'
 ];
 
@@ -38,7 +39,7 @@ self.addEventListener('fetch', event => {
           }
           return response;
         })
-        .catch(() => caches.match(event.request))
+        .catch(() => caches.match(event.request, {ignoreSearch: true}))
     );
   } else {
     // Cache-first for other assets (icons, manifest, fonts)

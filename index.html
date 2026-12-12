@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Road Challan – New Friends Electric</title>
+<title>Billing – New Friends Electric</title>
 
 <!-- PWA Configuration -->
 <link rel="manifest" href="manifest.json">
@@ -256,6 +256,28 @@ input.f:focus{border-color:var(--accent)}
 </style>
 </head>
 <body>
+<div id="home" style="position:fixed;inset:0;z-index:998;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px">
+<h2 style="color:var(--accent);text-align:center">New Friends Electric<br>Billing</h2>
+<a class="hbig" href="billdoc.html?type=bill">🧾 Bill</a>
+<a class="hbig" href="billdoc.html?type=quotation">📋 Quotation</a>
+<a class="hbig" href="#challan" onclick="document.getElementById('home').style.display='none'">🚛 Road Challan</a>
+<button class="btn b-rst" onclick="backupAll()">⬇ Backup all data</button>
+</div>
+<style>.hbig{width:min(320px,100%);padding:18px;text-align:center;border:1px solid var(--accent);border-radius:12px;color:var(--text);background:var(--card);text-decoration:none;font-size:20px;font-weight:700}@media print{#home{display:none!important}}</style>
+<a href="./index.html" style="position:fixed;left:10px;bottom:10px;z-index:90;background:var(--card);color:var(--text);padding:8px 12px;border-radius:8px;text-decoration:none" class="homebtn">🏠 Home</a>
+<style>@media print{.homebtn{display:none!important}}</style>
+<script>
+if(location.hash==='#challan')document.getElementById('home').style.display='none';
+document.querySelector('.homebtn').onclick=e=>{e.preventDefault();history.replaceState(null,'','./index.html');document.getElementById('home').style.display='flex';};
+async function backupAll(){
+  const ws=localStorage.getItem('ws_code'); if(!ws||!window._firebaseReady){alert('Join workspace and go online first');return}
+  const {getDocs}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
+  const out={workspace:ws,date:new Date().toISOString()};
+  try{for(const n of ['challans','bills','quotations','meta']){const q=await getDocs(window._fsCollection(window._db,'workspaces',ws,n));out[n]=q.docs.map(d=>({id:d.id,...d.data()}));}}
+  catch(e){alert('Backup failed: '+e.message);return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='nfe-backup-'+out.date.slice(0,10)+'.json';a.click();
+}
+</script>
 
 <!-- WORKSPACE SETUP SCREEN -->
 <div id="ws-screen">

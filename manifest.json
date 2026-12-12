@@ -1,7 +1,7 @@
 {
-  "name": "Road Challan - New Friends Electric",
-  "short_name": "Road Challan",
-  "description": "Create and manage road challans for New Friends Electric",
+  "name": "NFE Billing - New Friends Electric",
+  "short_name": "NFE Billing",
+  "description": "Bills, quotations and road challans for New Friends Electric",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
