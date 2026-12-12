@@ -1328,10 +1328,18 @@ window.addEventListener('beforeinstallprompt', (e) => {
   const challan=(s,c,no,sigImg)=>{
     const e=nfeEsc, blank='______________';
     const fill=t=>e(t||'').replace(/{vehicle}/g,`<b><u>${e(c.vehicleNo||blank)}</u></b>`).replace(/{from}/g,`<b><u>${e(c.fromCity||blank)}</u></b>`).replace(/{to}/g,`<b><u>${e(c.toCity||blank)}</u></b>`).replace(/{occasion}/g,`<b>${e(c.occasion||blank)}</b>`).replace(/{company}/g,`<b>${e(s.name)}</b>`);
-    const rows=(c.materials||[]).map((m,i)=>[i+1,e(m.n||m.name),e(m.q||m.qty)]);
-    while(rows.length<10) rows.push([rows.length+1,'','']);
+    const list=(c.materials||[]).map((m,i)=>[i+1,e(m.n||m.name),e(m.q||m.qty)]);
+    let heads=['S.No.','Materials','Quantity'], rows;
+    if(list.length>12){
+      const half=Math.max(12,Math.ceil(list.length/2));
+      rows=Array.from({length:half},(_,i)=>[...list[i],...(list[half+i]||['','',''])]);
+      heads=[...heads,...heads];
+    } else {
+      rows=list;
+      while(rows.length<12) rows.push([rows.length+1,'','']);
+    }
     return nfePaper({s,title:s.title||'ROAD CHALLAN',noLabel:'Challan No.',no,date:c.date,sigImg,stamp:s.stamp||'NOT FOR SALE ONLY DISPLAY',leftSign:'Received By (Name &amp; Sign)',
-      body:`<div style="font-size:14px;line-height:1.9"><div>${fill(s.body1)}</div><div>${fill(s.body2)}</div><div>Driver Name: ____________________ &nbsp; Driver Phone: ________________</div><div>${fill(s.body3)}</div></div>`+nfeTable(['S.No.','Materials','Quantity'],rows)});
+      body:`<div style="font-size:14px;line-height:1.9"><div>${fill(s.body1)}</div><div>${fill(s.body2)}</div><div>Driver Name: ____________________ &nbsp; Driver Phone: ________________</div><div>${fill(s.body3)}</div></div>`+nfeTable(heads,rows)});
   };
   window.render=no=>{
     const v=id=>document.getElementById(id).value.trim();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'road-challan-v7';
+const CACHE_NAME = 'road-challan-v9';
 const STATIC_ASSETS = [
   './index.html',
   './billdoc.html',

@@ -1,12 +1,23 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NFE Billing</title>
-<style>body{margin:0;font-family:Arial,sans-serif;background:#0f1117;color:#e8eaf0}main{max-width:800px;margin:auto;padding:14px}input,button{font-size:15px;padding:9px;border-radius:7px;border:1px solid #2a3050;margin:3px 0;box-sizing:border-box}input{width:100%}button{cursor:pointer}a{color:#00c6ff}.r{display:grid;grid-template-columns:1fr 60px 90px 36px;gap:5px}
-#paper{margin-top:14px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-@page{size:A4;margin:10mm}@media print{body{background:#fff}.no{display:none}main{padding:0}}</style></head><body><main>
-<div class="no"><a href="./index.html">🏠 Home</a><h2 id="h"></h2>
+<style>:root{--bg:#0f1117;--surf:#181c27;--card:#1e2335;--border:#2a3050;--accent:#00c6ff;--gold:#f5c842;--text:#e8eaf0;--muted:#7a84a0}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:'Noto Sans',Arial,sans-serif;background:var(--bg);color:var(--text)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--surf);border-bottom:1px solid var(--border);font-weight:700;color:var(--accent)}.top b{color:var(--gold)}.top a{color:var(--text);text-decoration:none;background:var(--card);padding:7px 14px;border-radius:8px;font-size:13px}
+main{display:grid;grid-template-columns:390px 1fr}aside{background:var(--surf);border-right:1px solid var(--border);padding:18px;min-height:calc(100vh - 57px)}section{padding:18px;min-width:0}
+h2,h3,.lbl{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:12px 0 8px}
+input,button{font:inherit;font-size:13px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);margin-bottom:7px}input{width:100%;color-scheme:dark}input:focus{outline:0;border-color:var(--accent)}button{cursor:pointer;font-weight:700}
+#save{background:var(--gold);color:#151515}#print{background:var(--accent);color:#001520}.r{display:grid;grid-template-columns:1fr 62px 80px 40px;gap:6px}
+#paper{max-width:760px;background:#fff;padding:22px;border-radius:12px}a{color:var(--accent)}
+@media(max-width:780px){main{display:block}aside{min-height:0}section{overflow-x:auto}#paper{min-width:560px}}
+@page{size:A4;margin:8mm}@media print{body{background:#fff}.no{display:none}main{display:block}section{padding:0}#paper{padding:0;max-width:none;min-width:0}}</style></head><body>
+<div class="top no"><span>NEW FRIENDS <b>ELECTRIC</b></span><a href="./index.html">🏠 Home</a></div>
+<main><aside class="no"><h2 id="h"></h2>
+<div class="lbl">Customer details</div>
 <input id="cust" placeholder="Customer name"><input id="phone" placeholder="Phone"><input id="addr" placeholder="Address / venue"><input id="occ" placeholder="Occasion"><input id="date" type="date">
-<div id="rows"></div><button id="add">+ Item</button><input id="gst" type="number" placeholder="GST % (leave empty if none)"><input id="note" placeholder="Note / advance / validity">
-<button id="save">💾 Save</button> <button id="new">New</button> <button onclick="print()">🖨 Print / PDF</button></div>
-<div id="paper"></div><div class="no"><h3>History (tap to open)</h3><div id="hist"></div></div></main>
+<div class="lbl">Items</div><div id="rows"></div><button id="add">+ Item</button>
+<input id="gst" type="number" placeholder="GST % (leave empty if none)"><input id="note" placeholder="Note / advance / validity">
+<button id="save">💾 Save</button> <button id="new">↺ New</button> <button id="print" onclick="window.print()">🖨 Print / PDF</button>
+<h3>History (tap to open)</h3><div id="hist"></div></aside>
+<section><div class="lbl no">Live preview</div><div id="paper"></div></section></main>
 <script src="nfe-paper.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
