@@ -3,23 +3,25 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Billing – New Friends Electric</title>
+<title>NFE Billing – New Friends Electric</title>
 
 <!-- PWA Configuration -->
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Road Challan">
+<meta name="apple-mobile-web-app-title" content="NFE Billing">
 <meta name="theme-color" content="#00c6ff">
-<meta name="description" content="Create and manage road challans for New Friends Electric">
+<meta name="description" content="Bills, quotations and road challans for New Friends Electric">
 
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
 
 <!-- Firebase -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, setDoc as fsSetDoc, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, getDoc, getDocs, query, limit, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCD-17_xQmS76OKAoW1lx9DPu6dhMOU3lI",
@@ -33,7 +35,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// expose to global scope — paths are workspace-scoped, set after workspace is chosen
 window._db = db;
 window._fsDoc = doc;
 window._fsSetDoc = setDoc;
@@ -41,94 +42,107 @@ window._fsDeleteDoc = deleteDoc;
 window._fsOnSnapshot = onSnapshot;
 window._fsRunTransaction = runTransaction;
 window._fsGetDoc = getDoc;
+window._fsGetDocs = getDocs;
+window._fsQuery = query;
+window._fsLimit = limit;
 window._fsCollection = collection;
 window._firebaseReady = true;
 
-// start sync — only if workspace already chosen (returning user)
 document.addEventListener('DOMContentLoaded', () => {
   if(window._syncPending && window.startFirebaseSync) window.startFirebaseSync();
 });
 
-// one-time migration helper
 window.migrateLocalToFirestore = async function(db, fsDoc, fsSetDoc, wsCode){
-  const key = 'fs_migrated_'+wsCode;
+  const key = 'fs_migrated_' + wsCode;
   if(localStorage.getItem(key)) return;
   let local = [];
-  try { local = JSON.parse(localStorage.getItem('challans')||'[]'); } catch(e){}
-  if(!local.length){ localStorage.setItem(key,'1'); return; }
-  console.log(`Migrating ${local.length} challans to Firestore workspace ${wsCode}…`);
+  try { local = JSON.parse(localStorage.getItem('challans') || '[]'); } catch(e){}
+  if(!local.length){ localStorage.setItem(key, '1'); return; }
   for(const c of local){
-    await fsSetDoc(fsDoc(db,'workspaces',wsCode,'challans',c.id), c);
+    await fsSetDoc(fsDoc(db, 'workspaces', wsCode, 'challans', c.id), c);
   }
-  localStorage.setItem(key,'1');
-  console.log('Migration done.');
+  localStorage.setItem(key, '1');
 };
 </script>
 <style>
-:root{--bg:#0f1117;--surf:#181c27;--card:#1e2335;--border:#2a3050;--accent:#00c6ff;--gold:#f5c842;--red:#ff4e4e;--green:#25D366;--text:#e8eaf0;--muted:#7a84a0}
+:root{--bg:#0f1117;--surf:#181c27;--card:#1e2335;--border:#2a3050;--accent:#00c6ff;--gold:#f5c842;--red:#ff4e4e;--green:#25D366;--text:#e8eaf0;--muted:#8a94b2}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Noto Sans',sans-serif;min-height:100vh}
+body.has-overlay{overflow:hidden}
+body.has-overlay > .hdr,
+body.has-overlay > .view{display:none!important}
 
 /* WORKSPACE SCREEN */
-#ws-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px}
-.ws-box{background:var(--surf);border:1px solid var(--border);border-radius:18px;padding:32px 28px;max-width:400px;width:100%;text-align:center}
+#ws-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+.ws-box{background:var(--surf);border:1px solid var(--border);border-radius:18px;padding:30px 24px;max-width:410px;width:100%;text-align:center;max-height:94vh;overflow-y:auto}
 .ws-logo{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--accent);margin-bottom:4px}
 .ws-logo b{color:var(--gold)}
 .ws-title{font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--text);margin-bottom:6px}
-.ws-sub{font-size:13px;color:var(--muted);margin-bottom:28px;line-height:1.6}
-.ws-divider{display:flex;align-items:center;gap:10px;margin:20px 0;color:var(--muted);font-size:12px}
+.ws-sub{font-size:13px;color:var(--muted);margin-bottom:24px;line-height:1.6}
+.ws-divider{display:flex;align-items:center;gap:10px;margin:18px 0;color:var(--muted);font-size:12px}
 .ws-divider::before,.ws-divider::after{content:'';flex:1;height:1px;background:var(--border)}
-.ws-code-display{background:var(--card);border:2px solid var(--gold);border-radius:12px;padding:16px;margin:16px 0;display:none}
+.ws-code-display{background:var(--card);border:2px solid var(--gold);border-radius:12px;padding:16px;margin:14px 0;display:none}
 .ws-code-val{font-family:'Rajdhani',sans-serif;font-size:36px;font-weight:700;color:var(--gold);letter-spacing:4px}
 .ws-code-hint{font-size:11px;color:var(--muted);margin-top:4px}
 .ws-btn{width:100%;border:none;border-radius:10px;padding:13px;font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px;transition:all .15s}
-.ws-btn:hover{opacity:.9;transform:translateY(-1px)}
-.ws-btn-create{background:var(--accent);color:#001520}
+.ws-btn:hover:not(:disabled){opacity:.92;transform:translateY(-1px)}
+.ws-btn:disabled{opacity:.6;cursor:wait}
+.ws-btn-create{background:var(--accent);color:#001520;color-scheme:light}
 .ws-btn-join{background:var(--card);color:var(--text);border:1px solid var(--border)}
-.ws-btn-confirm{background:var(--gold);color:#111;display:none}
+.ws-btn-confirm{background:#15803d;color:#fff;display:none}
 .ws-input{width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:12px 16px;font-size:20px;font-family:'Rajdhani',sans-serif;font-weight:700;letter-spacing:4px;text-align:center;outline:none;text-transform:uppercase;margin-bottom:10px}
 .ws-input:focus{border-color:var(--accent)}
 .ws-input::placeholder{letter-spacing:1px;font-size:14px;font-weight:400;text-transform:none}
-.ws-err{font-size:12px;color:var(--red);margin-top:-6px;margin-bottom:8px;display:none}
+.ws-err{font-size:12px;color:var(--red);margin:-4px 0 10px;display:none}
 
-/* HEADER workspace badge */
-.ws-badge{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;color:var(--gold);background:#1c1800;border:1px solid #f5c84233;border-radius:6px;padding:3px 8px;cursor:pointer;letter-spacing:1px}
+/* HOME SCREEN */
+#home{position:fixed;inset:0;z-index:998;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;overflow-y:auto}
+.hbig{width:min(320px,100%);padding:18px;text-align:center;border:1px solid var(--accent);border-radius:12px;color:var(--text);background:var(--card);text-decoration:none;font-size:20px;font-weight:700;transition:border-color .15s,transform .15s}
+.hbig:hover{border-color:var(--gold);transform:translateY(-1px)}
+.home-ws-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--muted)}
+.home-status{font-size:12px;color:var(--accent);min-height:18px;text-align:center}
 
 /* HEADER */
-.hdr{display:flex;align-items:center;justify-content:space-between;padding:12px 22px;background:var(--surf);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50}
-.logo{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent)}
+.ws-badge{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;color:var(--gold);background:#1c1800;border:1px solid #f5c84244;border-radius:6px;padding:4px 8px;cursor:pointer;letter-spacing:1px;white-space:nowrap}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--surf);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50}
+.logo{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent);white-space:nowrap}
 .logo b{color:var(--gold)}
+.hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.hdr-home{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;color:var(--text);background:var(--card);border:1px solid var(--border);padding:5px 10px;border-radius:7px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.hdr-home:hover{border-color:var(--accent);color:var(--accent)}
 .tabs{display:flex;gap:4px;background:var(--card);border-radius:9px;padding:3px}
-.tab{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;padding:6px 15px;border-radius:6px;border:none;cursor:pointer;color:var(--muted);background:none;transition:all .2s}
-.tab.on{background:var(--accent);color:#001520}
+.tab{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;padding:6px 14px;border-radius:6px;border:none;cursor:pointer;color:var(--muted);background:none;transition:all .2s;white-space:nowrap}
+.tab.on{background:var(--accent);color:#001520;color-scheme:light}
 
 /* VIEWS */
 .view{display:none}
-#v-create.active{display:grid;grid-template-columns:390px 1fr;min-height:calc(100vh - 50px)}
+#v-create.active{display:grid;grid-template-columns:430px 1fr;min-height:calc(100vh - 52px)}
 #v-history.active{display:block;padding:22px;max-width:1100px;margin:0 auto}
-#v-quickitems.active{display:block}
+#v-settings.active{display:block}
 
-/* EDITOR */
-.editor{padding:22px 20px 22px 20px;background:var(--surf);border-right:1px solid var(--border);overflow-y:auto;overflow-x:visible;max-height:calc(100vh - 50px)}
-.preview{padding:22px 20px;overflow-y:auto;max-height:calc(100vh - 50px)}
+/* EDITOR & PREVIEW */
+.editor{padding:20px;background:var(--surf);border-right:1px solid var(--border);overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 52px);min-width:0}
+.preview{padding:20px;overflow-y:auto;max-height:calc(100vh - 52px);min-width:0}
 
 /* FORM ELEMENTS */
 .sec{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:18px 0 8px}
 .sec:first-child{margin-top:0}
 label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
-input.f{width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 12px;font-size:14px;font-family:inherit;outline:none;transition:border-color .2s;margin-bottom:10px}
-input.f:focus{border-color:var(--accent)}
-.r2{display:grid;grid-template-columns:1fr 32px 1fr;gap:8px;align-items:center;margin-bottom:10px}
+input.f,textarea.f{width:100%;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 12px;font-size:14px;font-family:inherit;outline:none;transition:border-color .2s;margin-bottom:10px;color-scheme:dark}
+textarea.f{resize:vertical;line-height:1.45}
+input.f:focus,textarea.f:focus{border-color:var(--accent)}
+.r2{display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:10px}
 .r2 input.f{margin-bottom:0}
-.swap{height:36px;width:32px;background:var(--card);border:1px solid var(--border);color:var(--gold);border-radius:8px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center}
+.swap{height:36px;width:32px;background:var(--card);border:1px solid var(--border);color:var(--gold);border-radius:8px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;align-self:end}
 .swap:hover{background:var(--gold);color:#111}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 
 /* SIGNATURE UPLOAD */
-.sig-box{border:2px dashed var(--border);border-radius:10px;padding:12px 16px;text-align:center;cursor:pointer;background:var(--card);transition:border-color .2s;position:relative;margin-bottom:10px}
+.sig-box{border:2px dashed var(--border);border-radius:10px;padding:12px 16px;text-align:center;cursor:pointer;background:var(--card);transition:border-color .2s;position:relative;margin-bottom:8px}
 .sig-box:hover{border-color:var(--accent)}
 .sig-box img{max-height:55px;max-width:220px;object-fit:contain;display:none;margin:0 auto}
 .sig-box p{font-size:12px;color:var(--muted);margin-top:4px}
+.sig-clear{display:none;background:none;border:1px solid #3a2020;color:var(--red);border-radius:7px;padding:4px 10px;font-size:11px;cursor:pointer;margin-bottom:10px}
 
 /* CHIPS */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -137,70 +151,50 @@ input.f:focus{border-color:var(--accent)}
 .chip.on{border-color:var(--gold);color:var(--gold);background:#1c1800}
 
 /* MATERIAL ROWS */
-.mats{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;overflow:visible}
-.mrow{display:grid;grid-template-columns:1fr 85px 32px;gap:6px;align-items:center;overflow:visible}
-.mf{background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 10px;font-size:13px;font-family:inherit;outline:none;transition:border-color .2s}
+.mats{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 62px 88px 32px;gap:6px;align-items:center}
+.addrow{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 62px 88px 32px;gap:6px;align-items:center}
+.mf{width:100%;min-width:0;background:var(--card);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 9px;font-size:13px;font-family:inherit;outline:none;transition:border-color .2s;color-scheme:dark}
 .mf:focus{border-color:var(--accent)}
 .del{width:32px;height:32px;border:1px solid #3a2020;background:none;color:var(--red);border-radius:7px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center}
 .del:hover{background:#3a2020}
-.suggest-item{padding:9px 14px;font-size:13px;color:var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+#suggest-drop{display:none;position:absolute;top:100%;left:0;right:0;margin-top:2px;background:var(--card);border:1px solid var(--border);border-radius:8px;z-index:100;max-height:200px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.suggest-item{padding:9px 12px;font-size:13px;color:var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
 .suggest-item:last-child{border-bottom:none}
 .suggest-item:hover,.suggest-item:active{background:var(--accent);color:#001520}
-.suggest-item .sfreq{font-size:10px;opacity:0.6;font-family:'Rajdhani',sans-serif;font-weight:700}
-.suggest-item .smatch{color:var(--gold)}
+.suggest-item .sfreq{font-size:11px;opacity:0.7;font-family:'Rajdhani',sans-serif;font-weight:700;white-space:nowrap}
 .addrow .mf{border-style:dashed}
-.addbtn{width:32px;height:32px;border:none;background:var(--gold);color:#111;border-radius:7px;cursor:pointer;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.addbtn{width:32px;height:32px;border:none;background:var(--gold);color:#111;color-scheme:light;border-radius:7px;cursor:pointer;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}
 
 /* ACTION BUTTONS */
-.actions{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
-.btn{border:none;border-radius:9px;padding:10px 16px;font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;transition:all .15s}
+.actions{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.btn{border:none;border-radius:9px;padding:10px 14px;font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
 .btn:hover{opacity:.9;transform:translateY(-1px)}
-.b-save{background:var(--gold);color:#111}
+.b-save{background:var(--gold);color:#111;color-scheme:light}
 .b-wa{background:var(--green);color:#fff}
-.b-pdf{background:var(--accent);color:#001520}
+.b-pdf{background:var(--accent);color:#001520;color-scheme:light}
 .b-rst{background:var(--card);color:var(--muted);border:1px solid var(--border)}
 
-/* CHALLAN PAPER */
+/* CHALLAN PAPER WRAPPER */
 .plbl{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:12px}
-#paper{background:#fff;color:#111;border-radius:12px;padding:50px 55px;font-family:'Noto Sans',sans-serif;font-size:17px;line-height:1.8;box-shadow:0 8px 40px rgba(0,0,0,.5);max-width:800px;position:relative}
-.ph{text-align:center;margin-bottom:12px}
-.pc{font-family:'Rajdhani',sans-serif;font-size:40px;font-weight:700;color:#1a90d4}
-.ps{font-size:16px;color:#1a90d4;font-weight:600}
-.pm{font-size:15px;color:#1a90d4;line-height:1.7}
-.phr{border:none;border-top:2px solid #ccc;margin:12px 0}
-.pt{text-align:center;font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:#c8980a;letter-spacing:2px;margin:12px 0 6px}
-.pn{text-align:center;font-size:13px;color:#888;font-style:italic;margin-bottom:16px}
-.challan-no-box{position:absolute;top:20px;right:30px;border:2px solid #c8980a;background:#fffef5;padding:8px 16px;border-radius:6px}
-.challan-no-label{font-size:11px;color:#666;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
-.challan-no-value{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:#c8980a;letter-spacing:1px}
-.pb p{margin-bottom:14px;font-size:18px;color:#222;line-height:1.85}
-.hl{background:#ffe87a;padding:1px 3px;border-radius:2px;font-weight:700}
-.pml{font-size:16px;font-weight:700;color:#555;margin-bottom:5px}
-.pmi{font-size:17px;color:#222;line-height:2;margin-bottom:20px}
-.pf{display:flex;justify-content:space-between;align-items:flex-end;margin-top:25px}
-.pd{font-size:16px;color:#333}
-.pns{font-size:14px;font-weight:800;color:#e00;line-height:1.5;margin-top:10px}
-.psig{text-align:center}
-.psn{font-size:12px;font-weight:800;color:#111;margin-bottom:2px}
-.psig img{max-width:320px;max-height:130px;object-fit:contain;display:block;margin:0 auto}
-.psr{font-size:11px;color:#555;border-top:1.5px solid #333;padding-top:3px;margin-top:3px;text-decoration:underline}
+#paper{max-width:800px;width:100%;margin:0 auto;box-shadow:0 8px 40px rgba(0,0,0,.45)}
 
 /* HISTORY CARDS */
-.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .hempty{text-align:center;padding:60px 20px;color:var(--muted);font-size:15px}
 .hcard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px}
-.hcard:hover{border-color:var(--accent)44}
+.hcard:hover{border-color:#00c6ff55}
 .ht{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
 .hno{background:#0d2030;border:1px solid #00c6ff33;border-radius:18px;padding:3px 10px;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;color:var(--accent);letter-spacing:1px}
 .hdt{font-size:11px;color:var(--muted)}
 .hrt{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.hcity{flex:1}
+.hcity{flex:1;min-width:0}
 .hcl{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:1px;text-transform:uppercase}
-.hcn{font-size:14px;font-weight:700;color:var(--text)}
+.hcn{font-size:14px;font-weight:700;color:var(--text);word-break:break-word}
 .hsub{font-size:12px;color:var(--muted);margin-bottom:4px}
 .hm{font-size:11.5px;color:#b0b8d0;margin-bottom:10px;line-height:1.5}
-.hbtns{display:flex;gap:5px;border-top:1px solid var(--border);padding-top:9px}
-.hb{flex:1;border:none;border-radius:7px;padding:6px 4px;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;transition:all .15s}
+.hbtns{display:flex;gap:5px;border-top:1px solid var(--border);padding-top:9px;flex-wrap:wrap}
+.hb{flex:1;min-width:52px;border:none;border-radius:7px;padding:6px 4px;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;transition:all .15s}
 .hb:hover{opacity:.85;transform:translateY(-1px)}
 .hb-v{background:#0d2030;color:var(--accent);border:1px solid #00c6ff22}
 .hb-e{background:#0d1a2e;color:#a78bfa;border:1px solid #a78bfa22}
@@ -209,84 +203,80 @@ input.f:focus{border-color:var(--accent)}
 .hb-d{background:#1a0a0a;color:var(--red);border:1px solid #ff4e4e22}
 
 /* SETTINGS */
-#v-settings.active{display:block}
-#v-quickitems{display:none!important}
 .stg-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:18px}
 .stg-sec{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;color:var(--accent);text-transform:uppercase;margin-bottom:14px}
 .stg-color{height:40px;padding:4px 6px;cursor:pointer}
 .stab{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;padding:6px 14px;border-radius:6px;border:none;cursor:pointer;color:var(--muted);background:none;transition:all .2s}
-.stab.on{background:var(--gold);color:#111}
+.stab.on{background:var(--gold);color:#111;color-scheme:light}
 .stabview{display:block}
+.ws-copy-card{background:var(--bg);border:2px solid var(--gold);border-radius:12px;padding:20px;text-align:center;margin-bottom:14px;cursor:pointer;transition:border-color .15s}
+.ws-copy-card:hover{border-color:var(--accent)}
 
 /* MODAL */
-.mbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;padding:16px}
+.mbg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:200;align-items:center;justify-content:center;padding:16px}
 .mbg.open{display:flex}
-.modal{background:var(--surf);border-radius:14px;border:1px solid var(--border);padding:20px;max-width:600px;width:100%;max-height:90vh;overflow-y:auto;position:relative}
-.mx{position:absolute;top:11px;right:11px;background:var(--card);border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center}
-.macts{display:flex;gap:8px;margin-top:12px}
+.modal{background:var(--surf);border-radius:14px;border:1px solid var(--border);padding:20px;max-width:780px;width:100%;max-height:90vh;overflow-y:auto;position:relative}
+.mx{position:absolute;top:11px;right:11px;background:var(--card);border:1px solid var(--border);color:var(--muted);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;z-index:2}
+.macts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+
+/* TOAST */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e2335;border:1px solid var(--accent);color:var(--text);padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;z-index:2000;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none;max-width:90vw;text-align:center}
 
 @media print{
-  .hdr,.editor,.plbl,.actions,.mbg,.pn,.preview-mode{display:none!important}
+  #home,#ws-screen,#toast,.hdr,.editor,.plbl,.actions,.mbg{display:none!important}
   #v-create{display:block!important}
   .preview{padding:0;max-height:none;overflow:visible}
-  #paper{box-shadow:none;border-radius:0;max-width:100%}
+  #paper{box-shadow:none;max-width:100%}
   body{background:#fff}
-}
-@media print{
-  body.printing-modal *{display:none!important}
+  body.printing-modal > *:not(#mbg){display:none!important}
   body.printing-modal .mbg{display:block!important;position:static!important;background:none!important;padding:0!important}
-  body.printing-modal .modal{display:block!important;border:none!important;padding:0!important;max-height:none!important;box-shadow:none!important}
+  body.printing-modal .modal{display:block!important;border:none!important;padding:0!important;max-height:none!important;max-width:none!important;box-shadow:none!important;background:none!important}
   body.printing-modal .mx,body.printing-modal .macts{display:none!important}
-  body.printing-modal #mbody{display:block!important}
-  body.printing-modal #mbody *{display:revert!important}
-}
-@media print{
-  #paper, body.printing-modal #mbody > div {
-    transform-origin: top left;
-    transform: scale(var(--print-scale, 1));
-    width: calc(100% / var(--print-scale, 1)) !important;
+  #paper, body.printing-modal #mbody > div{
+    transform-origin:top left;
+    transform:scale(var(--print-scale,1));
+    width:calc(100% / var(--print-scale,1))!important;
   }
-  @page { margin: 8mm; size: A4; }
+  @page{margin:8mm;size:A4}
 }
 @media(max-width:780px){
+  .hdr{flex-wrap:wrap;padding:10px 12px;gap:8px}
+  .hdr-right{width:100%;justify-content:space-between;gap:6px}
+  .tabs{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+  .tab{padding:7px 4px;font-size:12px;text-align:center}
   #v-create.active{grid-template-columns:1fr;grid-template-rows:auto auto}
-  .editor,.preview{max-height:none}
+  .editor,.preview{max-height:none;padding:14px}
   .editor{border-right:none;border-bottom:1px solid var(--border)}
+  .mrow,.addrow{grid-template-columns:minmax(0,1fr) 54px 76px 32px;gap:5px}
+  #v-history.active{padding:14px}
+  .hgrid{grid-template-columns:1fr}
 }
 </style>
 </head>
-<body>
-<div id="home" style="position:fixed;inset:0;z-index:998;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px">
-<h2 style="color:var(--accent);text-align:center">New Friends Electric<br>Billing</h2>
-<a class="hbig" href="billdoc.html?type=bill">🧾 Bill</a>
-<a class="hbig" href="billdoc.html?type=quotation">📋 Quotation</a>
-<a class="hbig" href="#challan" onclick="document.getElementById('home').style.display='none'">🚛 Road Challan</a>
-<button class="btn b-rst" onclick="backupAll()">⬇ Backup all data</button>
+<body class="has-overlay">
+
+<!-- HOME SCREEN -->
+<div id="home">
+  <h2 style="color:var(--accent);text-align:center">New Friends Electric<br>Billing</h2>
+  <div class="home-ws-bar">
+    <span>Workspace: <strong id="home-ws-code" style="color:var(--gold);font-family:'Rajdhani',sans-serif;font-size:14px;letter-spacing:1px"></strong></span>
+    <button type="button" class="ws-badge" onclick="wsSwitchPrompt()">⇄ Switch</button>
+  </div>
+  <a class="hbig" href="billdoc.html?type=bill">🧾 Bill</a>
+  <a class="hbig" href="billdoc.html?type=quotation">📋 Quotation</a>
+  <a class="hbig" href="#challan" onclick="enterChallan(event)">🚛 Road Challan</a>
+  <button type="button" class="btn b-rst" id="backup-btn" onclick="backupAll()">⬇ Backup all data</button>
+  <div class="home-status" id="home-status" aria-live="polite"></div>
 </div>
-<style>.hbig{width:min(320px,100%);padding:18px;text-align:center;border:1px solid var(--accent);border-radius:12px;color:var(--text);background:var(--card);text-decoration:none;font-size:20px;font-weight:700}@media print{#home{display:none!important}}</style>
-<a href="./index.html" style="position:fixed;left:10px;bottom:10px;z-index:90;background:var(--card);color:var(--text);padding:8px 12px;border-radius:8px;text-decoration:none" class="homebtn">🏠 Home</a>
-<style>@media print{.homebtn{display:none!important}}</style>
-<script>
-if(location.hash==='#challan')document.getElementById('home').style.display='none';
-document.querySelector('.homebtn').onclick=e=>{e.preventDefault();history.replaceState(null,'','./index.html');document.getElementById('home').style.display='flex';};
-async function backupAll(){
-  const ws=localStorage.getItem('ws_code'); if(!ws||!window._firebaseReady){alert('Join workspace and go online first');return}
-  const {getDocs}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js');
-  const out={workspace:ws,date:new Date().toISOString()};
-  try{for(const n of ['challans','bills','quotations','meta']){const q=await getDocs(window._fsCollection(window._db,'workspaces',ws,n));out[n]=q.docs.map(d=>({id:d.id,...d.data()}));}}
-  catch(e){alert('Backup failed: '+e.message);return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='nfe-backup-'+out.date.slice(0,10)+'.json';a.click();
-}
-</script>
 
 <!-- WORKSPACE SETUP SCREEN -->
 <div id="ws-screen">
   <div class="ws-box">
     <div class="ws-logo">NEW FRIENDS <b>ELECTRIC</b></div>
-    <div class="ws-title">Road Challan</div>
+    <div class="ws-title">NFE Billing</div>
     <div class="ws-sub">Create a workspace to get started, or join an existing one with a code.</div>
 
-    <button class="ws-btn ws-btn-create" onclick="wsCreate()">🏢 Create New Workspace</button>
+    <button type="button" class="ws-btn ws-btn-create" onclick="wsCreate()">🏢 Create New Workspace</button>
 
     <div class="ws-code-display" id="ws-new-display">
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:700;letter-spacing:1px">YOUR WORKSPACE CODE</div>
@@ -294,28 +284,30 @@ async function backupAll(){
       <div class="ws-code-hint">Share this code with your team so they can join</div>
     </div>
 
-    <button class="ws-btn ws-btn-confirm" id="ws-confirm-btn" onclick="wsConfirm()">✅ Enter Workspace</button>
+    <button type="button" class="ws-btn ws-btn-confirm" id="ws-confirm-btn" onclick="wsConfirm()">✅ Enter Workspace</button>
 
     <div class="ws-divider">or join existing</div>
 
-    <input class="ws-input" id="ws-join-input" placeholder="Enter workspace code" maxlength="8" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key==='Enter')wsJoin()" style="display:block"/>
-    <div class="ws-err" id="ws-err">Invalid code — no workspace found</div>
-    <button class="ws-btn ws-btn-join" id="ws-join-btn" onclick="wsJoin()">🔗 Join Existing Workspace</button>
+    <label for="ws-join-input" style="position:absolute;left:-9999px">Workspace code</label>
+    <input class="ws-input" id="ws-join-input" name="ws-join-input" autocomplete="off" placeholder="Enter workspace code" maxlength="8" oninput="this.value=this.value.toUpperCase();document.getElementById('ws-err').style.display='none'" onkeydown="if(event.key==='Enter')wsJoin()"/>
+    <div class="ws-err" id="ws-err" role="alert">Invalid code — no workspace found</div>
+    <button type="button" class="ws-btn ws-btn-join" id="ws-join-btn" onclick="wsJoin()">🔗 Join Existing Workspace</button>
   </div>
 </div>
 
 <div class="hdr">
   <div class="logo">NEW FRIENDS <b>ELECTRIC</b></div>
-  <div style="display:flex;align-items:center;gap:10px">
-    <span class="ws-badge" id="ws-badge" onclick="wsShowCode()" title="Your workspace code">🏢 <span id="ws-badge-code"></span></span>
-    <div id="sync-status" style="font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px">
+  <div class="hdr-right">
+    <a class="hdr-home" href="./index.html" onclick="goHome(event)">🏠 Home</a>
+    <span class="ws-badge" id="ws-badge" role="button" tabindex="0" onclick="wsShowCode()" onkeydown="if(event.key==='Enter')wsShowCode()" title="Your workspace code">🏢 <span id="ws-badge-code"></span></span>
+    <div id="sync-status" style="font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap">
       <span id="sync-dot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block"></span>
       <span id="sync-txt">Connecting…</span>
     </div>
     <div class="tabs">
-      <button class="tab on" onclick="showTab('create',this)">✏️ New Challan</button>
-      <button class="tab" onclick="showTab('history',this)">📋 History (<span id="hcount">0</span>)</button>
-      <button class="tab" onclick="showTab('settings',this)">⚙️ Settings</button>
+      <button type="button" class="tab on" onclick="showTab('create',this)">✏️ New Challan</button>
+      <button type="button" class="tab" onclick="showTab('history',this)">📋 History (<span id="hcount">0</span>)</button>
+      <button type="button" class="tab" onclick="showTab('settings',this)">⚙️ Settings</button>
     </div>
   </div>
 </div>
@@ -325,68 +317,67 @@ async function backupAll(){
   <div class="editor">
 
     <div class="sec">Transport Details</div>
-    <label>Vehicle Number</label>
-    <input class="f" id="vno" placeholder="e.g. WB 11 F 5366" value="" oninput="render()"/>
+    <label for="vno">Vehicle Number</label>
+    <input class="f" id="vno" name="vno" autocomplete="off" placeholder="e.g. WB 11 F 5366" value="" oninput="render()"/>
     <div class="r2">
-      <div><label>From</label><input class="f" id="from" placeholder="Origin" value="" oninput="render()"/></div>
-      <button class="swap" onclick="swap()" title="Flip">⇄</button>
-      <div><label>To</label><input class="f" id="to" placeholder="Destination" value="" oninput="render()"/></div>
+      <div><label for="from">From</label><input class="f" id="from" name="from" autocomplete="off" placeholder="Origin" value="" oninput="render()"/></div>
+      <button type="button" class="swap" onclick="swap()" title="Flip From and To" aria-label="Swap origin and destination">⇄</button>
+      <div><label for="to">To</label><input class="f" id="to" name="to" autocomplete="off" placeholder="Destination" value="" oninput="render()"/></div>
     </div>
     <div class="g2">
-      <div><label>Occasion</label><input class="f" id="occ" placeholder="e.g. Mela" value="" oninput="render()"/></div>
-      <div><label>Date</label><input class="f" id="dt" type="date" oninput="render()"/></div>
+      <div><label for="occ">Occasion</label><input class="f" id="occ" name="occ" autocomplete="off" placeholder="e.g. Mela" value="" oninput="render()"/></div>
+      <div><label for="dt">Date</label><input class="f" id="dt" name="dt" type="date" oninput="render()"/></div>
     </div>
 
     <div class="sec">Signature</div>
-    <div class="sig-box" id="sigbox" onclick="document.getElementById('sigfile').click()">
-      <input type="file" id="sigfile" accept="image/*" style="display:none" onchange="loadSig(event)"/>
-      <img id="sigimg" src="" alt=""/>
+    <div class="sig-box" id="sigbox" role="button" tabindex="0" onclick="document.getElementById('sigfile').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('sigfile').click();}">
+      <input type="file" id="sigfile" name="sigfile" accept="image/*" style="display:none" onchange="loadSig(event)"/>
+      <img id="sigimg" src="" alt="Uploaded signature"/>
       <p id="sighint">📷 Tap to upload your signature image</p>
     </div>
+    <button type="button" class="sig-clear" id="sig-clear" onclick="clearSig(true)">✕ Remove signature</button>
 
     <div class="sec">Materials List</div>
     <div class="mats" id="mats"></div>
-    <div class="addrow" style="display:grid;grid-template-columns:1fr 70px 110px 32px;gap:6px;align-items:center">
-      <div style="position:relative">
-        <input class="mf" id="ci" placeholder="Item name…" style="width:100%" oninput="handleSuggest(this.value)" autocomplete="off"/>
-        <div id="suggest-drop" style="display:none;position:absolute;top:100%;left:0;right:0;background:var(--card);border:1px solid var(--border);border-radius:0 0 8px 8px;z-index:100;max-height:180px;overflow-y:auto"></div>
-      </div>
-      <input class="mf" id="cq" placeholder="Qty" onkeydown="if(event.key==='Enter')addCustom()" style="text-align:center"/>
-      <select class="mf" id="cu" style="cursor:pointer">
+    <div class="addrow">
+      <input class="mf" id="ci" name="ci" aria-label="New item name" placeholder="Item name…" oninput="handleSuggest(this.value)" autocomplete="off"/>
+      <input class="mf" id="cq" name="cq" aria-label="New item quantity" placeholder="Qty" onkeydown="if(event.key==='Enter')addCustom()" style="text-align:center"/>
+      <select class="mf" id="cu" name="cu" aria-label="New item unit" style="cursor:pointer">
         <option>Pcs</option><option>Set</option><option>Coil</option>
         <option>Mtr</option><option>Box</option><option>Roll</option>
         <option>Kg</option><option>Ltr</option><option>Pair</option><option>Unit</option>
       </select>
-      <button class="addbtn" onclick="addCustom()">+</button>
+      <button type="button" class="addbtn" aria-label="Add item" onclick="addCustom()">+</button>
+      <div id="suggest-drop"></div>
     </div>
     <div class="sec" style="margin-top:14px">Suggestions</div>
     <div class="chips" id="chips"></div>
 
     <div class="actions">
-      <div style="width:100%;margin-bottom:8px">
-        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--muted)">
+      <div style="width:100%;margin-bottom:6px">
+        <label for="override-toggle" style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;color:var(--muted)">
           <input type="checkbox" id="override-toggle" onchange="toggleOverride(this.checked)" style="accent-color:var(--accent)"/>
           Customize this challan only
         </label>
         <div id="override-panel" style="display:none;margin-top:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px">
           <div class="sec" style="margin-top:0">Per-Challan Overrides</div>
           <div class="g2">
-            <div><label>Company Name</label><input class="f" id="o-name" oninput="render()"/></div>
-            <div><label>Sub Name</label><input class="f" id="o-sub" oninput="render()"/></div>
+            <div><label for="o-name">Company Name</label><input class="f" id="o-name" oninput="render()"/></div>
+            <div><label for="o-sub">Sub Name</label><input class="f" id="o-sub" oninput="render()"/></div>
           </div>
-          <label>Address</label><input class="f" id="o-addr" oninput="render()"/>
-          <label>Phone(s)</label><input class="f" id="o-phone" oninput="render()"/>
+          <label for="o-addr">Address</label><input class="f" id="o-addr" oninput="render()"/>
+          <label for="o-phone">Phone(s)</label><input class="f" id="o-phone" oninput="render()"/>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-            <div><label>Header Color</label><input type="color" class="f stg-color" id="o-c-header" oninput="render()"/></div>
-            <div><label>Title Color</label><input type="color" class="f stg-color" id="o-c-title" oninput="render()"/></div>
-            <div><label>Highlight</label><input type="color" class="f stg-color" id="o-c-hl" oninput="render()"/></div>
+            <div><label for="o-c-header">Header Color</label><input type="color" class="f stg-color" id="o-c-header" oninput="render()"/></div>
+            <div><label for="o-c-title">Title Color</label><input type="color" class="f stg-color" id="o-c-title" oninput="render()"/></div>
+            <div><label for="o-c-hl">Highlight</label><input type="color" class="f stg-color" id="o-c-hl" oninput="render()"/></div>
           </div>
         </div>
       </div>
-      <button class="btn b-save" onclick="saveChallan()">💾 Save</button>
-      <button class="btn b-wa" onclick="sendWA()">📱 WhatsApp</button>
-      <button class="btn b-pdf" onclick="printFit(document.getElementById('paper'))">🖨 Print/PDF</button>
-      <button class="btn b-rst" onclick="reset()">↺ Reset</button>
+      <button type="button" class="btn b-save" id="save-btn" onclick="saveChallan()">💾 Save</button>
+      <button type="button" class="btn b-wa" onclick="sendWA()">📱 WhatsApp</button>
+      <button type="button" class="btn b-pdf" onclick="printFit(document.getElementById('paper'))">🖨 Print/PDF</button>
+      <button type="button" class="btn b-rst" onclick="reset()">↺ Reset</button>
     </div>
   </div>
 
@@ -401,19 +392,16 @@ async function backupAll(){
   <div id="hist"></div>
 </div>
 
-<!-- QUICK ITEMS MANAGER -->
-<div id="v-quickitems" class="view" style="display:none"></div>
-
 <!-- SETTINGS -->
 <div id="v-settings" class="view">
   <div style="max-width:760px;margin:0 auto;padding:22px">
     <div style="font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--accent);margin-bottom:16px">⚙️ Settings</div>
 
     <!-- Sub-tabs -->
-    <div style="display:flex;gap:4px;background:var(--card);border-radius:9px;padding:3px;margin-bottom:20px;width:fit-content">
-      <button class="stab on" onclick="showStab('challan',this)">📄 Challan</button>
-      <button class="stab" onclick="showStab('items',this)">⚡ Quick Items</button>
-      <button class="stab" onclick="showStab('workspace',this)">🔗 Workspace</button>
+    <div style="display:flex;gap:4px;background:var(--card);border-radius:9px;padding:3px;margin-bottom:20px;width:fit-content;flex-wrap:wrap">
+      <button type="button" class="stab on" onclick="showStab('challan',this)">📄 Challan</button>
+      <button type="button" class="stab" onclick="showStab('items',this)">⚡ Quick Items</button>
+      <button type="button" class="stab" onclick="showStab('workspace',this)">🔗 Workspace</button>
     </div>
 
     <!-- TAB: Challan -->
@@ -421,40 +409,40 @@ async function backupAll(){
       <div class="stg-card">
         <div class="stg-sec">🏢 Company Info</div>
         <div class="g2">
-          <div><label>Company Name</label><input class="f" id="s-name" oninput="saveSettings()"/></div>
-          <div><label>Sub Name (e.g. R.G. Group)</label><input class="f" id="s-sub" oninput="saveSettings()"/></div>
+          <div><label for="s-name">Company Name</label><input class="f" id="s-name" oninput="saveSettings()"/></div>
+          <div><label for="s-sub">Sub Name (e.g. R.G. Group)</label><input class="f" id="s-sub" oninput="saveSettings()"/></div>
         </div>
-        <label>Trade Reg No.</label><input class="f" id="s-reg" oninput="saveSettings()"/>
-        <label>Electrical License No.</label><input class="f" id="s-lic" oninput="saveSettings()"/>
-        <label>Business Description</label><input class="f" id="s-desc" oninput="saveSettings()"/>
-        <label>Address</label><input class="f" id="s-addr" oninput="saveSettings()"/>
-        <label>Phone(s)</label><input class="f" id="s-phone" oninput="saveSettings()"/>
-        <label>Signature Name (shown when no image)</label><input class="f" id="s-signame" oninput="saveSettings()"/>
+        <label for="s-reg">Trade Reg No.</label><input class="f" id="s-reg" oninput="saveSettings()"/>
+        <label for="s-lic">Electrical License No.</label><input class="f" id="s-lic" oninput="saveSettings()"/>
+        <label for="s-desc">Business Description</label><input class="f" id="s-desc" oninput="saveSettings()"/>
+        <label for="s-addr">Address</label><input class="f" id="s-addr" oninput="saveSettings()"/>
+        <label for="s-phone">Phone(s)</label><input class="f" id="s-phone" oninput="saveSettings()"/>
+        <label for="s-signame">Signature Name (shown when no image)</label><input class="f" id="s-signame" oninput="saveSettings()"/>
       </div>
 
       <div class="stg-card">
         <div class="stg-sec">📝 Body Text</div>
         <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Use <code style="background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--accent)">{vehicle}</code> <code style="background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--accent)">{from}</code> <code style="background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--accent)">{to}</code> <code style="background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--accent)">{occasion}</code> <code style="background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--accent)">{company}</code> as placeholders.</p>
-        <label>Challan Title</label><input class="f" id="s-title" oninput="saveSettings()"/>
-        <label>Line 1</label><input class="f" id="s-body1" oninput="saveSettings()"/>
-        <label>Line 2</label><input class="f" id="s-body2" oninput="saveSettings()"/>
-        <label>Line 3</label><input class="f" id="s-body3" oninput="saveSettings()"/>
-        <label>Footer Stamp</label><input class="f" id="s-stamp" oninput="saveSettings()"/>
+        <label for="s-title">Challan Title</label><input class="f" id="s-title" oninput="saveSettings()"/>
+        <label for="s-body1">Line 1</label><textarea class="f" id="s-body1" rows="2" oninput="saveSettings()"></textarea>
+        <label for="s-body2">Line 2</label><textarea class="f" id="s-body2" rows="2" oninput="saveSettings()"></textarea>
+        <label for="s-body3">Line 3</label><textarea class="f" id="s-body3" rows="2" oninput="saveSettings()"></textarea>
+        <label for="s-stamp">Footer Stamp</label><textarea class="f" id="s-stamp" rows="2" oninput="saveSettings()"></textarea>
       </div>
 
       <div class="stg-card">
         <div class="stg-sec">🎨 Colors & Text Size</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:14px">
-          <div><label>Header Color</label><input type="color" class="f stg-color" id="s-c-header" oninput="saveSettings()"/></div>
-          <div><label>Title Color</label><input type="color" class="f stg-color" id="s-c-title" oninput="saveSettings()"/></div>
-          <div><label>Highlight Color</label><input type="color" class="f stg-color" id="s-c-hl" oninput="saveSettings()"/></div>
-          <div><label>Stamp Color</label><input type="color" class="f stg-color" id="s-c-stamp" oninput="saveSettings()"/></div>
+          <div><label for="s-c-header">Header Color</label><input type="color" class="f stg-color" id="s-c-header" oninput="saveSettings()"/></div>
+          <div><label for="s-c-title">Title Color</label><input type="color" class="f stg-color" id="s-c-title" oninput="saveSettings()"/></div>
+          <div><label for="s-c-hl">Highlight Color</label><input type="color" class="f stg-color" id="s-c-hl" oninput="saveSettings()"/></div>
+          <div><label for="s-c-stamp">Stamp Color</label><input type="color" class="f stg-color" id="s-c-stamp" oninput="saveSettings()"/></div>
         </div>
-        <label>Body Text Size: <span id="s-fontsize-val">17</span>px</label>
-        <input type="range" id="s-fontsize" min="12" max="24" step="1" value="17" oninput="document.getElementById('s-fontsize-val').textContent=this.value;saveSettings()" style="width:100%;accent-color:var(--accent);margin-bottom:10px"/>
-        <label>Stamp Size (NOT FOR SALE): <span id="s-stampsize-val">14</span>px</label>
-        <input type="range" id="s-stampsize" min="10" max="40" step="1" value="14" oninput="document.getElementById('s-stampsize-val').textContent=this.value;saveSettings()" style="width:100%;accent-color:var(--accent);margin-bottom:10px"/>
-        <button class="btn b-rst" style="font-size:12px" onclick="resetSettings()">↺ Reset to Defaults</button>
+        <label for="s-fontsize">Body Text Size: <span id="s-fontsize-val">14</span>px</label>
+        <input type="range" id="s-fontsize" min="12" max="24" step="1" value="14" oninput="document.getElementById('s-fontsize-val').textContent=this.value;saveSettings()" style="width:100%;accent-color:var(--accent);margin-bottom:10px"/>
+        <label for="s-stampsize">Stamp Size (NOT FOR SALE): <span id="s-stampsize-val">13</span>px</label>
+        <input type="range" id="s-stampsize" min="10" max="40" step="1" value="13" oninput="document.getElementById('s-stampsize-val').textContent=this.value;saveSettings()" style="width:100%;accent-color:var(--accent);margin-bottom:10px"/>
+        <button type="button" class="btn b-rst" style="font-size:12px" onclick="resetSettings()">↺ Reset to Defaults</button>
       </div>
     </div>
 
@@ -462,18 +450,21 @@ async function backupAll(){
     <div id="stab-items" class="stabview" style="display:none">
       <div class="stg-card">
         <div class="stg-sec">Add New Item</div>
-        <div style="display:grid;grid-template-columns:1fr 120px auto;gap:8px;align-items:center">
-          <input class="mf" id="qi-name" placeholder="Item name e.g. LED Panel" style="width:100%"/>
-          <select class="mf" id="qi-unit">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:8px;align-items:center">
+          <input class="mf" id="qi-name" aria-label="Quick item name" placeholder="Item name e.g. LED Panel"/>
+          <select class="mf" id="qi-unit" aria-label="Quick item unit">
             <option>Pcs</option><option>Set</option><option>Coil</option>
             <option>Mtr</option><option>Box</option><option>Roll</option>
             <option>Kg</option><option>Ltr</option><option>Pair</option><option>Unit</option>
           </select>
-          <button class="addbtn" onclick="addQuickItem()" style="width:auto;padding:0 16px;font-size:14px;font-family:'Rajdhani',sans-serif;font-weight:700">+ Add</button>
+          <button type="button" class="addbtn" onclick="addQuickItem()" style="width:auto;padding:0 16px;font-size:14px;font-family:'Rajdhani',sans-serif;font-weight:700">+ Add</button>
         </div>
       </div>
       <div class="stg-card">
-        <div class="stg-sec">Current Items (<span id="qi-count">0</span>)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+          <div class="stg-sec" style="margin-bottom:0">Current Items (<span id="qi-count">0</span>)</div>
+          <button type="button" class="btn b-rst" style="padding:5px 10px;font-size:12px" onclick="resetQuickItems()">↺ Reset Defaults</button>
+        </div>
         <div id="qi-list"></div>
       </div>
     </div>
@@ -483,14 +474,14 @@ async function backupAll(){
       <div class="stg-card">
         <div class="stg-sec">🔗 Your Workspace</div>
         <p style="font-size:13px;color:var(--muted);margin-bottom:16px">Share this code with your team so they can join and see all challans in real-time.</p>
-        <div style="background:var(--bg);border:2px solid var(--gold);border-radius:12px;padding:20px;text-align:center;margin-bottom:16px">
+        <div class="ws-copy-card" id="ws-copy-card" role="button" tabindex="0" onclick="wsCopyCode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();wsCopyCode();}">
           <div style="font-size:11px;color:var(--muted);font-weight:700;letter-spacing:2px;margin-bottom:8px">WORKSPACE CODE</div>
           <div id="ws-code-display" style="font-family:'Rajdhani',sans-serif;font-size:42px;font-weight:700;color:var(--gold);letter-spacing:6px"></div>
-          <div style="font-size:11px;color:var(--muted);margin-top:6px">Tap to copy</div>
+          <div id="ws-copy-hint" style="font-size:11px;color:var(--muted);margin-top:6px">Tap to copy</div>
         </div>
-        <button class="btn b-wa" style="width:100%;justify-content:center" onclick="wsCopyCode()">📋 Copy Code</button>
+        <button type="button" class="btn b-wa" style="width:100%;justify-content:center" onclick="wsCopyCode()">📋 Copy Code</button>
         <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
-          <button class="btn b-rst" style="width:100%;justify-content:center;color:var(--red);border-color:#ff4e4e33" onclick="wsLeave()">🚪 Leave Workspace</button>
+          <button type="button" class="btn b-rst" style="width:100%;justify-content:center;color:var(--red);border-color:#ff4e4e33" onclick="wsLeave()">🚪 Leave Workspace</button>
         </div>
       </div>
     </div>
@@ -500,12 +491,15 @@ async function backupAll(){
 <!-- MODAL -->
 <div class="mbg" id="mbg" onclick="if(event.target===this)closeMod()">
   <div class="modal">
-    <button class="mx" onclick="closeMod()">✕</button>
+    <button type="button" class="mx" aria-label="Close preview" onclick="closeMod()">✕</button>
     <div id="mbody"></div>
     <div class="macts" id="macts"></div>
   </div>
 </div>
 
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="nfe-paper.js?v=10"></script>
 <script>
 const DEFAULT_CAT=[
   {n:'LED Board',u:'Pcs',f:6},{n:'Iron Module Gate',u:'Set',f:6},{n:'SMPS',u:'Pcs',f:6},
@@ -519,8 +513,9 @@ const DEFAULT_CAT=[
   {n:'1.5mm Copper Wire',u:'Coil',f:2},
   {n:'300A Panel',u:'Pcs',f:1},{n:'250W Amplifier',u:'Pcs',f:1},{n:'Iron Tast',u:'Pcs',f:1},
   {n:'Metal Poll',u:'Pcs',f:1},{n:'1000W Twin Metal',u:'Pcs',f:1},{n:'200W LED Metal',u:'Pcs',f:1},
-  {n:'400W Metal',u:'Pcs',f:1},
+  {n:'400W Metal',u:'Pcs',f:1}
 ];
+const UNITS=['Pcs','Set','Coil','Mtr','Box','Roll','Kg','Ltr','Pair','Unit'];
 let CAT=[];
 let mats=[];
 let sig='';
@@ -528,6 +523,8 @@ let challans=[];
 let cnt=0;
 let editingId=null;
 let wsCode = localStorage.getItem('ws_code') || null;
+let _unsubChallans = null;
+let _toastTimer = null;
 
 const DEFAULT_SETTINGS = {
   name: 'New Friends Electric',
@@ -543,31 +540,101 @@ const DEFAULT_SETTINGS = {
   body3: 'The vehicle is carrying electrical lighting and decoration materials required for the event. This notice is provided for your kind reference and necessary action.',
   stamp: 'NOT FOR SALE\nONLY DISPLAY',
   title: 'ROAD CHALLAN',
-  cHeader: '#1a90d4',
-  cTitle: '#c8980a',
+  cHeader: '#14225a',
+  cTitle: '#8a6408',
   cHl: '#ffe87a',
-  cStamp: '#ee0000',
-  fontSize: 17,
-  stampSize: 14
+  cStamp: '#b00000',
+  fontSize: 14,
+  stampSize: 13
 };
-let settings = {...DEFAULT_SETTINGS, ...lsGet('challan_settings', {})};
 
-// safe localStorage wrapper
 function lsGet(key,fallback){try{const v=localStorage.getItem(key);return v?JSON.parse(v):fallback;}catch(e){return fallback;}}
 function lsSet(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch(e){}}
+function localYMD(d=new Date()){return d.toLocaleDateString('en-CA');}
+function fmtDate(raw){return raw?raw.split('-').reverse().join('-'):'';}
+function toast(msg,isErr=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.borderColor=isErr?'var(--red)':'var(--accent)';
+  t.style.display='block';
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>t.style.display='none',3200);
+}
+
+let settings = {...DEFAULT_SETTINGS, ...lsGet('challan_settings', {})};
+if(settings.stamp==='NOT FOR SALEONLY DISPLAY'){
+  settings.stamp='NOT FOR SALE\nONLY DISPLAY';
+  lsSet('challan_settings', settings);
+}
 
 CAT=lsGet('quick_items',DEFAULT_CAT);
 challans=lsGet('challans',[]);
 cnt=lsGet('challan_cnt',0)||0;
 
-// init
-document.getElementById('dt').value=new Date().toISOString().slice(0,10);
-renderChips(''); renderMats(); render();
-document.getElementById('hcount').textContent=challans.length;
-loadSettingsUI();
+// ── OVERLAYS & NAVIGATION ──────────────────────────────────
+function syncOverlays(){
+  const wsOpen = document.getElementById('ws-screen').style.display !== 'none';
+  const homeOpen = document.getElementById('home').style.display !== 'none';
+  document.body.classList.toggle('has-overlay', wsOpen || homeOpen);
+}
+
+function goHome(e){
+  if(e) e.preventDefault();
+  history.replaceState(null,'','./index.html');
+  document.getElementById('home').style.display='flex';
+  syncOverlays();
+}
+
+function enterChallan(e){
+  if(e) e.preventDefault();
+  document.getElementById('home').style.display='none';
+  if(location.hash!=='#challan') history.replaceState(null,'','./index.html#challan');
+  syncOverlays();
+}
+
+window.addEventListener('hashchange',()=>{
+  if(!wsCode) return;
+  if(location.hash==='#challan') document.getElementById('home').style.display='none';
+  else document.getElementById('home').style.display='flex';
+  syncOverlays();
+});
+
+async function backupAll(){
+  const statusEl=document.getElementById('home-status');
+  const btn=document.getElementById('backup-btn');
+  const ws=localStorage.getItem('ws_code');
+  if(!ws||!window._firebaseReady){
+    statusEl.textContent='Join a workspace and wait for connection first.';
+    return;
+  }
+  btn.disabled=true;
+  statusEl.textContent='Preparing backup…';
+  try{
+    const out={
+      workspace:ws,
+      date:new Date().toISOString(),
+      localSettings:lsGet('challan_settings',settings),
+      quickItems:lsGet('quick_items',CAT)
+    };
+    for(const n of ['challans','bills','quotations','meta']){
+      const q=await window._fsGetDocs(window._fsCollection(window._db,'workspaces',ws,n));
+      out[n]=q.docs.map(d=>({id:d.id,...d.data()}));
+    }
+    const url=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='nfe-backup-'+out.date.slice(0,10)+'.json';
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+    statusEl.textContent='✅ Backup downloaded ('+out.date.slice(0,10)+')';
+  }catch(e){
+    statusEl.textContent='Backup failed: '+e.message;
+  }finally{
+    btn.disabled=false;
+  }
+}
 
 // ── WORKSPACE ──────────────────────────────────────────────
-
 function wsGenCode(){
   const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from({length:6},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
@@ -579,24 +646,45 @@ function wsCreate(){
   document.getElementById('ws-new-display').style.display = 'block';
   document.getElementById('ws-confirm-btn').style.display = 'block';
   document.getElementById('ws-confirm-btn').dataset.code = code;
-  document.getElementById('ws-join-input').style.display = 'none';
   document.getElementById('ws-err').style.display = 'none';
 }
 
+async function checkWorkspaceExists(code){
+  const wsRef = window._fsDoc(window._db,'workspaces',code);
+  const snap = await window._fsGetDoc(wsRef);
+  if(snap.exists()) return true;
+  const cols=['challans','bills','quotations','meta'];
+  const snaps = await Promise.all(cols.map(c=>
+    window._fsGetDocs(window._fsQuery(window._fsCollection(window._db,'workspaces',code,c), window._fsLimit(1)))
+  ));
+  return snaps.some(s=>!s.empty);
+}
+
 async function wsJoin(){
-  console.log('wsJoin called');
   const input = document.getElementById('ws-join-input');
   const code = input.value.trim().toUpperCase();
-  console.log('Code entered:', code);
   if(!code){ showWsErr('Enter a workspace code'); input.focus(); return; }
-  if(code.length < 4){ showWsErr('Code too short'); return; }
-  console.log('Calling wsEnter with code:', code);
-  wsEnter(code);
+  if(code.length < 4){ showWsErr('Code too short'); input.focus(); return; }
+  const btn = document.getElementById('ws-join-btn');
+  btn.disabled = true; btn.textContent = 'Checking…';
+  try {
+    if(navigator.onLine && window._firebaseReady && window._fsGetDoc){
+      const exists = await checkWorkspaceExists(code);
+      if(!exists){
+        showWsErr('Invalid code — no workspace found');
+        return;
+      }
+    }
+    wsEnter(code);
+  } catch(e) {
+    showWsErr('Unable to verify workspace: ' + (e.message || 'offline'));
+  } finally {
+    btn.disabled = false; btn.textContent = '🔗 Join Existing Workspace';
+  }
 }
 
 function wsConfirm(){
   const code = document.getElementById('ws-confirm-btn').dataset.code;
-  // create workspace doc in Firestore
   if(window._firebaseReady){
     window._fsSetDoc(window._fsDoc(window._db,'workspaces',code),{created:Date.now(),code});
   }
@@ -604,94 +692,91 @@ function wsConfirm(){
 }
 
 function wsEnter(code){
-  console.log('wsEnter called with:', code);
   wsCode = code;
   localStorage.setItem('ws_code', code);
-  console.log('Hiding workspace screen');
   document.getElementById('ws-screen').style.display = 'none';
   document.getElementById('ws-badge-code').textContent = code;
+  document.getElementById('home-ws-code').textContent = code;
+  syncOverlays();
 
   function doSync(){
-    console.log('doSync called, setting up Firebase paths');
     window._challansCol = window._fsCollection(window._db,'workspaces',code,'challans');
     window._metaDoc = window._fsDoc(window._db,'workspaces',code,'meta','counter');
-    console.log('Starting Firebase sync');
     window.startFirebaseSync();
   }
-
-  if(window._firebaseReady){
-    console.log('Firebase ready, syncing immediately');
-    doSync();
-  } else {
-    console.log('Firebase not ready, polling...');
+  if(window._firebaseReady) doSync();
+  else {
     const wait = setInterval(()=>{
-      if(window._firebaseReady){ 
-        console.log('Firebase ready after polling');
-        clearInterval(wait); 
-        doSync(); 
-      }
+      if(window._firebaseReady){ clearInterval(wait); doSync(); }
     }, 100);
   }
 }
 
 function wsShowCode(){
-  alert(`Your workspace code:\n\n${wsCode}\n\nShare this with your team to sync challans.`);
+  showTab('settings', document.querySelectorAll('.tab')[2]);
+  showStab('workspace', document.querySelectorAll('.stab')[2]);
+}
+
+function wsSwitchPrompt(){
+  if(!confirm('Switch workspace? You will need the code to return to '+wsCode+'.')) return;
+  localStorage.removeItem('ws_code');
+  location.reload();
 }
 
 function showWsErr(msg){
   const el = document.getElementById('ws-err');
   el.textContent = msg; el.style.display = 'block';
-  setTimeout(()=>el.style.display='none', 3000);
+  clearTimeout(el._t);
+  el._t = setTimeout(()=>el.style.display='none', 6000);
 }
 
 // ── SETTINGS ───────────────────────────────────────────────
-
 function saveSettings(){
-  settings.name   = document.getElementById('s-name').value;
-  settings.sub    = document.getElementById('s-sub').value;
-  settings.reg    = document.getElementById('s-reg').value;
-  settings.lic    = document.getElementById('s-lic').value;
-  settings.desc   = document.getElementById('s-desc').value;
-  settings.addr   = document.getElementById('s-addr').value;
-  settings.phone  = document.getElementById('s-phone').value;
-  settings.signame= document.getElementById('s-signame').value;
-  settings.body1  = document.getElementById('s-body1').value;
-  settings.body2  = document.getElementById('s-body2').value;
-  settings.body3  = document.getElementById('s-body3').value;
-  settings.stamp  = document.getElementById('s-stamp').value;
-  settings.title  = document.getElementById('s-title').value;
-  settings.cHeader= document.getElementById('s-c-header').value;
-  settings.cTitle = document.getElementById('s-c-title').value;
-  settings.cHl    = document.getElementById('s-c-hl').value;
-  settings.cStamp = document.getElementById('s-c-stamp').value;
-  settings.fontSize= parseInt(document.getElementById('s-fontsize').value)||17;
-  settings.stampSize= parseInt(document.getElementById('s-stampsize').value)||14;
+  settings.name     = document.getElementById('s-name').value;
+  settings.sub      = document.getElementById('s-sub').value;
+  settings.reg      = document.getElementById('s-reg').value;
+  settings.lic      = document.getElementById('s-lic').value;
+  settings.desc     = document.getElementById('s-desc').value;
+  settings.addr     = document.getElementById('s-addr').value;
+  settings.phone    = document.getElementById('s-phone').value;
+  settings.signame  = document.getElementById('s-signame').value;
+  settings.body1    = document.getElementById('s-body1').value;
+  settings.body2    = document.getElementById('s-body2').value;
+  settings.body3    = document.getElementById('s-body3').value;
+  settings.stamp    = document.getElementById('s-stamp').value;
+  settings.title    = document.getElementById('s-title').value;
+  settings.cHeader  = document.getElementById('s-c-header').value;
+  settings.cTitle   = document.getElementById('s-c-title').value;
+  settings.cHl      = document.getElementById('s-c-hl').value;
+  settings.cStamp   = document.getElementById('s-c-stamp').value;
+  settings.fontSize = parseInt(document.getElementById('s-fontsize').value,10)||14;
+  settings.stampSize= parseInt(document.getElementById('s-stampsize').value,10)||13;
   lsSet('challan_settings', settings);
   render();
 }
 
 function loadSettingsUI(){
-  document.getElementById('s-name').value   = settings.name;
-  document.getElementById('s-sub').value    = settings.sub;
-  document.getElementById('s-reg').value    = settings.reg;
-  document.getElementById('s-lic').value    = settings.lic;
-  document.getElementById('s-desc').value   = settings.desc;
-  document.getElementById('s-addr').value   = settings.addr;
-  document.getElementById('s-phone').value  = settings.phone;
-  document.getElementById('s-signame').value= settings.signame;
-  document.getElementById('s-body1').value  = settings.body1;
-  document.getElementById('s-body2').value  = settings.body2;
-  document.getElementById('s-body3').value  = settings.body3;
-  document.getElementById('s-stamp').value  = settings.stamp;
-  document.getElementById('s-title').value  = settings.title;
+  document.getElementById('s-name').value    = settings.name;
+  document.getElementById('s-sub').value     = settings.sub;
+  document.getElementById('s-reg').value     = settings.reg;
+  document.getElementById('s-lic').value     = settings.lic;
+  document.getElementById('s-desc').value    = settings.desc;
+  document.getElementById('s-addr').value    = settings.addr;
+  document.getElementById('s-phone').value   = settings.phone;
+  document.getElementById('s-signame').value = settings.signame;
+  document.getElementById('s-body1').value   = settings.body1;
+  document.getElementById('s-body2').value   = settings.body2;
+  document.getElementById('s-body3').value   = settings.body3;
+  document.getElementById('s-stamp').value   = settings.stamp;
+  document.getElementById('s-title').value   = settings.title;
   document.getElementById('s-c-header').value= settings.cHeader;
   document.getElementById('s-c-title').value = settings.cTitle;
   document.getElementById('s-c-hl').value    = settings.cHl;
   document.getElementById('s-c-stamp').value = settings.cStamp;
-  document.getElementById('s-fontsize').value= settings.fontSize||17;
-  document.getElementById('s-fontsize-val').textContent= settings.fontSize||17;
-  document.getElementById('s-stampsize').value= settings.stampSize||14;
-  document.getElementById('s-stampsize-val').textContent= settings.stampSize||14;
+  document.getElementById('s-fontsize').value= settings.fontSize||14;
+  document.getElementById('s-fontsize-val').textContent = settings.fontSize||14;
+  document.getElementById('s-stampsize').value= settings.stampSize||13;
+  document.getElementById('s-stampsize-val').textContent= settings.stampSize||13;
 }
 
 function resetSettings(){
@@ -700,24 +785,23 @@ function resetSettings(){
   lsSet('challan_settings', settings);
   loadSettingsUI();
   render();
+  toast('Settings reset to defaults');
 }
 
-function toggleOverride(on){
+function toggleOverride(on, src=settings){
   document.getElementById('override-panel').style.display = on ? 'block' : 'none';
   if(on){
-    // pre-fill overrides with current settings
-    document.getElementById('o-name').value   = settings.name;
-    document.getElementById('o-sub').value    = settings.sub;
-    document.getElementById('o-addr').value   = settings.addr;
-    document.getElementById('o-phone').value  = settings.phone;
-    document.getElementById('o-c-header').value = settings.cHeader;
-    document.getElementById('o-c-title').value  = settings.cTitle;
-    document.getElementById('o-c-hl').value     = settings.cHl;
+    document.getElementById('o-name').value     = src.name || settings.name;
+    document.getElementById('o-sub').value      = src.sub || settings.sub;
+    document.getElementById('o-addr').value     = src.addr || settings.addr;
+    document.getElementById('o-phone').value    = src.phone || settings.phone;
+    document.getElementById('o-c-header').value = src.cHeader || settings.cHeader;
+    document.getElementById('o-c-title').value  = src.cTitle || settings.cTitle;
+    document.getElementById('o-c-hl').value     = src.cHl || settings.cHl;
   }
   render();
 }
 
-// get effective settings (merge override if active)
 function getS(){
   const on = document.getElementById('override-toggle') && document.getElementById('override-toggle').checked;
   if(!on) return settings;
@@ -729,52 +813,41 @@ function getS(){
     phone:   document.getElementById('o-phone').value || settings.phone,
     cHeader: document.getElementById('o-c-header').value || settings.cHeader,
     cTitle:  document.getElementById('o-c-title').value  || settings.cTitle,
-    cHl:     document.getElementById('o-c-hl').value     || settings.cHl,
+    cHl:     document.getElementById('o-c-hl').value     || settings.cHl
   };
 }
 
-function applyBodyText(template, s, vno, from, to, occ){
-  return template
-    .replace(/{vehicle}/g, `<span class="hl" style="background:${s.cHl}">${vno||'______'}</span>`)
-    .replace(/{from}/g,    `<span class="hl" style="background:${s.cHl}">${from||'______'}</span>`)
-    .replace(/{to}/g,      `<span class="hl" style="background:${s.cHl}">${to||'______'}</span>`)
-    .replace(/{occasion}/g,`<strong>${occ||'______'}</strong>`)
-    .replace(/{company}/g, `<strong>${s.name}</strong>`);
-}
-
 // ── INIT ───────────────────────────────────────────────────
-// If workspace already saved, skip the screen
+document.getElementById('dt').value = localYMD();
+if(location.hash==='#challan') document.getElementById('home').style.display='none';
+
 if(wsCode){
   document.getElementById('ws-screen').style.display = 'none';
   document.getElementById('ws-badge-code').textContent = wsCode;
+  document.getElementById('home-ws-code').textContent = wsCode;
   document.addEventListener('DOMContentLoaded', ()=>{
     function doSync(){
       window._challansCol = window._fsCollection(window._db,'workspaces',wsCode,'challans');
       window._metaDoc = window._fsDoc(window._db,'workspaces',wsCode,'meta','counter');
       window.startFirebaseSync();
     }
-    if(window._firebaseReady){ doSync(); }
+    if(window._firebaseReady) doSync();
     else { const t=setInterval(()=>{ if(window._firebaseReady){clearInterval(t);doSync();} },100); }
   });
-} else {
-  // show workspace screen on first load
 }
+syncOverlays();
 
-// Firebase sync — called once workspace is set and Firebase is ready
 window.startFirebaseSync = function(){
+  if(_unsubChallans) _unsubChallans();
   setSyncStatus('syncing');
-  // one-time migration from localStorage
   window.migrateLocalToFirestore(window._db, window._fsDoc, window._fsSetDoc, wsCode);
-  // Real-time listener: whenever Firestore changes, update local array + UI
-  window._fsOnSnapshot(window._challansCol, snapshot => {
+  _unsubChallans = window._fsOnSnapshot(window._challansCol, snapshot => {
     challans = [];
     snapshot.forEach(d => challans.push(d.data()));
-    // sort newest first
     challans.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-    lsSet('challans', challans); // keep local backup
+    lsSet('challans', challans);
     document.getElementById('hcount').textContent = challans.length;
-    const activeHistory = document.getElementById('v-history').classList.contains('active');
-    if(activeHistory) renderHistory();
+    if(document.getElementById('v-history').classList.contains('active')) renderHistory();
     setSyncStatus('online');
   }, err => {
     console.error('Firestore sync error', err);
@@ -783,45 +856,63 @@ window.startFirebaseSync = function(){
 };
 if(window._syncPending) window.startFirebaseSync();
 
-// sig upload
+// ── SIGNATURE ──────────────────────────────────────────────
+function setSigUI(dataUrl){
+  sig = dataUrl || '';
+  const img = document.getElementById('sigimg');
+  const hint = document.getElementById('sighint');
+  const clr = document.getElementById('sig-clear');
+  if(sig){
+    img.src = sig; img.style.display = 'block';
+    hint.textContent = '✅ Loaded – tap to change';
+    clr.style.display = 'inline-block';
+  } else {
+    img.removeAttribute('src'); img.style.display = 'none';
+    hint.textContent = '📷 Tap to upload your signature image';
+    clr.style.display = 'none';
+    document.getElementById('sigfile').value = '';
+  }
+}
+function clearSig(redraw=false){setSigUI('');if(redraw)render();}
 function loadSig(e){
   const f=e.target.files[0]; if(!f)return;
   const r=new FileReader();
-  r.onload=ev=>{
-    sig=ev.target.result;
-    const img=document.getElementById('sigimg');
-    img.src=sig; img.style.display='block';
-    document.getElementById('sighint').textContent='✅ Loaded – tap to change';
-    render();
-  };
+  r.onload=ev=>{setSigUI(ev.target.result);render();};
   r.readAsDataURL(f);
 }
 
-// tab switch
+// ── TABS ───────────────────────────────────────────────────
 function showTab(t,btn){
-  document.querySelectorAll('.view').forEach(v=>{v.classList.remove('active');v.style.display='none'});
+  document.querySelectorAll('.view').forEach(v=>{v.classList.remove('active');v.style.display='none';});
   document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
   const view=document.getElementById('v-'+t);
   view.classList.add('active');
   view.style.display='';
-  btn.classList.add('on');
+  if(btn) btn.classList.add('on');
   if(t==='history') renderHistory();
-  if(t==='quickitems') renderQuickItems();
-  if(t==='settings'){ loadSettingsUI(); showStab('challan', document.querySelector('.stab')); if(wsCode) document.getElementById('ws-code-display').textContent=wsCode; renderQuickItems(); }
+  if(t==='settings'){
+    loadSettingsUI();
+    showStab('challan', document.querySelector('.stab'));
+    if(wsCode) document.getElementById('ws-code-display').textContent=wsCode;
+    renderQuickItems();
+  }
 }
 
 function showStab(t, btn){
   document.querySelectorAll('.stabview').forEach(v=>v.style.display='none');
   document.querySelectorAll('.stab').forEach(b=>b.classList.remove('on'));
   document.getElementById('stab-'+t).style.display='block';
-  btn.classList.add('on');
+  if(btn) btn.classList.add('on');
   if(t==='items') renderQuickItems();
   if(t==='workspace' && wsCode) document.getElementById('ws-code-display').textContent=wsCode;
 }
 
 function wsCopyCode(){
   if(!wsCode) return;
-  navigator.clipboard.writeText(wsCode).then(()=>alert('Code copied: '+wsCode)).catch(()=>alert('Your code: '+wsCode));
+  const hint=document.getElementById('ws-copy-hint');
+  const mark=()=>{if(hint)hint.textContent='✅ Copied!';setTimeout(()=>{if(hint)hint.textContent='Tap to copy';},2000);toast('Workspace code copied: '+wsCode);};
+  if(navigator.clipboard) navigator.clipboard.writeText(wsCode).then(mark).catch(()=>toast('Workspace code: '+wsCode));
+  else toast('Workspace code: '+wsCode);
 }
 
 function wsLeave(){
@@ -830,7 +921,7 @@ function wsLeave(){
   location.reload();
 }
 
-// quick items manager
+// ── QUICK ITEMS ────────────────────────────────────────────
 function saveCAT(){
   lsSet('quick_items',CAT);
   renderChips('');
@@ -840,9 +931,9 @@ function saveCAT(){
 function addQuickItem(){
   const name=document.getElementById('qi-name').value.trim();
   const unit=document.getElementById('qi-unit').value||'Pcs';
-  if(!name){alert('Enter an item name');return;}
-  if(CAT.some(c=>c.n.toLowerCase()===name.toLowerCase())){alert('Item already exists!');return;}
-  CAT.push({n:name,u:unit});
+  if(!name){toast('Enter an item name',true);return;}
+  if(CAT.some(c=>c.n.toLowerCase()===name.toLowerCase())){toast('Item already exists!',true);return;}
+  CAT.push({n:name,u:unit,f:0});
   saveCAT();
   document.getElementById('qi-name').value='';
 }
@@ -853,51 +944,59 @@ function removeQuickItem(i){
   saveCAT();
 }
 
+function resetQuickItems(){
+  if(!confirm('Reset quick items list to defaults?')) return;
+  CAT=JSON.parse(JSON.stringify(DEFAULT_CAT));
+  saveCAT();
+  toast('Quick items reset');
+}
+
 function renderQuickItems(){
+  const e=nfeEsc;
   document.getElementById('qi-count').textContent=CAT.length;
   if(!CAT.length){
     document.getElementById('qi-list').innerHTML=`<div style="text-align:center;padding:30px;color:var(--muted);font-size:14px">No quick items yet. Add one above!</div>`;
     return;
   }
   document.getElementById('qi-list').innerHTML=CAT.map((c,i)=>`
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surf);border:1px solid var(--border);border-radius:8px;margin-bottom:8px">
-      <div>
-        <span style="font-size:14px;font-weight:600;color:var(--text)">${c.n}</span>
-        <span style="font-size:12px;color:var(--muted);margin-left:8px">· ${c.u}</span>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--surf);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;gap:8px">
+      <div style="min-width:0;word-break:break-word">
+        <span style="font-size:14px;font-weight:600;color:var(--text)">${e(c.n)}</span>
+        <span style="font-size:12px;color:var(--muted);margin-left:8px">· ${e(c.u)}</span>
       </div>
-      <button onclick="removeQuickItem(${i})" style="background:#1a0a0a;border:1px solid #ff4e4e33;color:var(--red);border-radius:7px;padding:5px 12px;cursor:pointer;font-size:12px;font-family:'Rajdhani',sans-serif;font-weight:700">🗑 Remove</button>
+      <button type="button" onclick="removeQuickItem(${i})" style="background:#1a0a0a;border:1px solid #ff4e4e33;color:var(--red);border-radius:7px;padding:5px 12px;cursor:pointer;font-size:12px;font-family:'Rajdhani',sans-serif;font-weight:700;white-space:nowrap">🗑 Remove</button>
     </div>`).join('');
 }
 
-// swap
+// ── MATERIALS & SUGGESTIONS ────────────────────────────────
 function swap(){
   const f=document.getElementById('from'),t=document.getElementById('to');
   [f.value,t.value]=[t.value,f.value]; render();
 }
 
-// chips — shows top items by frequency when not typing
 function renderChips(filter=''){
-  const alreadyAdded=name=>mats.some(m=>m.n.toLowerCase()===name.toLowerCase());
-  let list;
-  if(filter){
-    const f=filter.toLowerCase();
-    list=CAT.filter(c=>c.n.toLowerCase().includes(f));
-  } else {
-    // sort by frequency desc, show top 12
-    list=[...CAT].sort((a,b)=>(b.f||0)-(a.f||0)).slice(0,12);
-  }
+  const e=nfeEsc;
+  const alreadyAdded=name=>mats.some(m=>(m.n||m.name||'').toLowerCase()===name.toLowerCase());
+  const list=filter
+    ? CAT.filter(c=>c.n.toLowerCase().includes(filter.toLowerCase()))
+    : [...CAT].sort((a,b)=>(b.f||0)-(a.f||0)).slice(0,12);
   const el=document.getElementById('chips');
   if(!list.length){el.innerHTML=`<span style="font-size:12px;color:var(--muted)">No matches found</span>`;return;}
   el.innerHTML=list.map(c=>{
     const on=alreadyAdded(c.n);
-    const freq=c.f?`<span style="font-size:10px;opacity:0.5;margin-left:4px">×${c.f}</span>`:'';
-    return `<span class="chip${on?' on':''}" onclick="pickSuggest('${c.n.replace(/'/g,"\\'")}',false)">${c.n}${freq}</span>`;
+    const freq=c.f?`<span style="font-size:10px;opacity:0.55;margin-left:4px">×${c.f}</span>`:'';
+    return `<button type="button" class="chip${on?' on':''}" data-pick="${e(c.n)}" data-drop="0">${e(c.n)}${freq}</button>`;
   }).join('');
 }
 
-// dropdown suggestion while typing
+document.getElementById('chips').onclick=e=>{
+  const chip=e.target.closest('[data-pick]');
+  if(chip) pickSuggest(chip.dataset.pick, false);
+};
+
 function handleSuggest(val){
-  renderChips(val); // update chips area too
+  const e=nfeEsc;
+  renderChips(val);
   const drop=document.getElementById('suggest-drop');
   const f=val.trim().toLowerCase();
   if(!f){drop.style.display='none';return;}
@@ -907,83 +1006,106 @@ function handleSuggest(val){
   if(!matches.length){drop.style.display='none';return;}
   drop.style.display='block';
   drop.innerHTML=matches.map(c=>{
-    // bold the matching part
     const idx=c.n.toLowerCase().indexOf(f);
-    const before=c.n.slice(0,idx);
-    const match=c.n.slice(idx,idx+f.length);
-    const after=c.n.slice(idx+f.length);
+    const before=e(c.n.slice(0,idx));
+    const match=e(c.n.slice(idx,idx+f.length));
+    const after=e(c.n.slice(idx+f.length));
     const freq=c.f?`<span class="sfreq">used ${c.f}×</span>`:'';
-    return `<div class="suggest-item" onclick="pickSuggest('${c.n.replace(/'/g,"\\'")}',true)">
+    return `<div class="suggest-item" data-pick="${e(c.n)}">
       <span>${before}<strong>${match}</strong>${after}</span>${freq}
     </div>`;
   }).join('');
 }
 
+document.getElementById('suggest-drop').onclick=e=>{
+  const row=e.target.closest('[data-pick]');
+  if(row) pickSuggest(row.dataset.pick, true);
+};
+
 function pickSuggest(name, fromDrop){
   const known=CAT.find(c=>c.n.toLowerCase()===name.toLowerCase());
-  // auto-select unit in dropdown
-  if(known){
-    const sel=document.getElementById('cu');
-    const opt=[...sel.options].find(o=>o.value===known.u);
-    sel.value = opt ? known.u : 'Pcs';
-  }
   if(fromDrop){
-    // from dropdown: fill name, let user set qty then hit +
-    document.getElementById('ci').value=name;
+    if(known){
+      const sel=document.getElementById('cu');
+      const opt=[...sel.options].find(o=>o.value===known.u);
+      sel.value = opt ? known.u : 'Pcs';
+    }
+    document.getElementById('ci').value=known?known.n:name;
     document.getElementById('suggest-drop').style.display='none';
     document.getElementById('cq').focus();
     renderChips('');
     return;
   }
-  // from chip: add immediately
-  const alreadyAdded=mats.some(m=>m.n.toLowerCase()===name.toLowerCase());
-  if(alreadyAdded){
-    document.getElementById('ci').value='';
-    renderChips('');
+  const existingIdx=mats.findIndex(m=>(m.n||m.name||'').toLowerCase()===name.toLowerCase());
+  if(existingIdx>-1){
+    const row=document.querySelector(`#mats .mrow[data-idx="${existingIdx}"] input[data-role="qty"]`);
+    if(row) row.focus();
     return;
   }
-  const unit=document.getElementById('cu').value;
-  const qty=document.getElementById('cq').value.trim();
-  mats.push({n:known?known.n:name, q:qty?`${qty} ${unit}`:`1 ${unit}`});
+  const unit=(known&&known.u)||'Pcs';
+  const qty=document.getElementById('cq').value.trim()||'1';
+  mats.push({n:known?known.n:name, q:`${qty} ${unit}`});
   document.getElementById('ci').value='';
   document.getElementById('cq').value='';
   document.getElementById('suggest-drop').style.display='none';
-  renderChips('');
   renderMats();
 }
 
-// hide dropdown when clicking outside
 document.addEventListener('click',e=>{
   if(!e.target.closest('#ci')&&!e.target.closest('#suggest-drop')){
     document.getElementById('suggest-drop').style.display='none';
   }
 });
 
-// mats
+function normalizeMats(arr){
+  return (arr||[]).map(m=>({
+    n:String(m.n??m.name??''),
+    q:String(m.q??m.qty??'1 Pcs')
+  }));
+}
+
+function updateMatName(i,val){
+  if(!mats[i]) return;
+  mats[i].n=val;
+  render();
+  renderChips('');
+}
+
+function updateMatQty(i){
+  const row=document.querySelector(`#mats .mrow[data-idx="${i}"]`);
+  if(!row||!mats[i]) return;
+  const q=row.querySelector('[data-role="qty"]').value.trim()||'1';
+  const u=row.querySelector('[data-role="unit"]').value||'Pcs';
+  mats[i].q=`${q} ${u}`;
+  render();
+}
+
 function renderMats(){
-  const units=['Pcs','Set','Coil','Mtr','Box','Roll','Kg','Ltr','Pair','Unit'];
+  const e=nfeEsc;
+  mats=normalizeMats(mats);
   document.getElementById('mats').innerHTML=mats.map((m,i)=>{
-    // split qty and unit e.g. "3 Coil" → num="3", unit="Coil"
-    const parts=m.q.trim().split(' ');
+    const parts=m.q.trim().split(/\s+/);
     const num=parts[0]||'1';
     const unit=parts.slice(1).join(' ')||'Pcs';
-    const opts=units.map(u=>`<option${u===unit?' selected':''}>${u}</option>`).join('');
-    return `<div class="mrow" style="grid-template-columns:1fr 60px 90px 32px">
-      <input class="mf" value="${m.n}" oninput="mats[${i}].n=this.value;render();renderChips('')"/>
-      <input class="mf" style="text-align:center" value="${num}" oninput="mats[${i}].q=this.value+' '+this.closest('.mrow').querySelector('select').value;render()"/>
-      <select class="mf" style="cursor:pointer" onchange="mats[${i}].q=this.closest('.mrow').querySelector('input:nth-child(2)').value+' '+this.value;render()">${opts}</select>
-      <button class="del" onclick="mats.splice(${i},1);renderMats()">×</button>
+    const listUnits=UNITS.includes(unit)?UNITS:[...UNITS,unit];
+    const opts=listUnits.map(u=>`<option value="${e(u)}"${u===unit?' selected':''}>${e(u)}</option>`).join('');
+    return `<div class="mrow" data-idx="${i}">
+      <input class="mf" id="mat-n-${i}" name="mat-n-${i}" data-role="name" aria-label="Material ${i+1} name" value="${e(m.n)}" oninput="updateMatName(${i},this.value)"/>
+      <input class="mf" id="mat-q-${i}" name="mat-q-${i}" data-role="qty" aria-label="Material ${i+1} quantity" style="text-align:center" value="${e(num)}" oninput="updateMatQty(${i})"/>
+      <select class="mf" id="mat-u-${i}" name="mat-u-${i}" data-role="unit" aria-label="Material ${i+1} unit" style="cursor:pointer" onchange="updateMatQty(${i})">${opts}</select>
+      <button type="button" class="del" aria-label="Remove material ${i+1}" onclick="mats.splice(${i},1);renderMats()">×</button>
     </div>`;
   }).join('');
-  renderChips(''); render();
+  renderChips('');
+  render();
 }
+
 function addCustom(){
   const n=document.getElementById('ci').value.trim(); if(!n)return;
   const q=document.getElementById('cq').value.trim()||'1';
   const u=document.getElementById('cu').value;
   const known=CAT.find(c=>c.n.toLowerCase()===n.toLowerCase());
   mats.push({n:known?known.n:n, q:`${q} ${u}`});
-  // if it's a new item not in CAT, add it to quick items automatically
   if(!known){
     CAT.push({n:n, u:u, f:1});
     saveCAT();
@@ -991,10 +1113,19 @@ function addCustom(){
   document.getElementById('ci').value='';
   document.getElementById('cq').value='';
   document.getElementById('suggest-drop').style.display='none';
-  renderChips('');
   renderMats();
 }
 
+function bumpItemFrequencies(list){
+  let changed=false;
+  list.forEach(m=>{
+    const item=CAT.find(c=>c.n.toLowerCase()===(m.n||'').toLowerCase());
+    if(item){ item.f=(item.f||0)+1; changed=true; }
+  });
+  if(changed) saveCAT();
+}
+
+// ── SYNC & CHALLAN NUMBER ──────────────────────────────────
 function setSyncStatus(state){
   const dot=document.getElementById('sync-dot');
   const txt=document.getElementById('sync-txt');
@@ -1003,14 +1134,9 @@ function setSyncStatus(state){
   else{dot.style.background='#ff4e4e';txt.textContent='Offline';}
 }
 
-// challan number generator — uses Firestore atomic counter so no duplicates across devices
 async function makeNo(){
-  if(!window._firebaseReady) {
-    // fallback if offline
-    cnt++; lsSet('challan_cnt',cnt);
-    const d=new Date();
-    const M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()];
-    return `#${M}${String(d.getFullYear()).slice(2)}${String(d.getDate()).padStart(2,'0')}${String(cnt).padStart(4,'0')}`;
+  if(!window._firebaseReady || !navigator.onLine) {
+    throw new Error('Connect to internet to generate a unique challan number.');
   }
   const newCnt = await window._fsRunTransaction(window._db, async tx => {
     const snap = await tx.get(window._metaDoc);
@@ -1024,109 +1150,120 @@ async function makeNo(){
   return `#${M}${String(d.getFullYear()).slice(2)}${String(d.getDate()).padStart(2,'0')}${String(newCnt).padStart(4,'0')}`;
 }
 
-// format date
-function fmtDate(raw){return raw?raw.split('-').reverse().join('-'):''}
+// ── PAPER RENDER ───────────────────────────────────────────
+function buildChallanPaper(s,c,no,sigImg){
+  const e=nfeEsc, blank='______________';
+  const safeCol=(v,fb)=>window.nfeColor?window.nfeColor(v,fb):fb;
+  const hl=safeCol(s.cHl,'#ffe87a');
+  const fs=Math.min(24,Math.max(12,parseInt(s.fontSize,10)||14));
+  const fill=t=>e(t||'').replace(/{vehicle}/g,`<span style="background:${hl};padding:1px 4px;border-radius:2px;font-weight:700;text-decoration:underline">${e(c.vehicleNo||blank)}</span>`)
+    .replace(/{from}/g,`<span style="background:${hl};padding:1px 4px;border-radius:2px;font-weight:700;text-decoration:underline">${e(c.fromCity||blank)}</span>`)
+    .replace(/{to}/g,`<span style="background:${hl};padding:1px 4px;border-radius:2px;font-weight:700;text-decoration:underline">${e(c.toCity||blank)}</span>`)
+    .replace(/{occasion}/g,`<b>${e(c.occasion||blank)}</b>`)
+    .replace(/{company}/g,`<b>${e(s.name)}</b>`);
+  const list=(c.materials||[]).map((m,i)=>[i+1,e(m.n||m.name),e(m.q||m.qty)]);
+  let heads=['S.No.','Materials','Quantity'], rows;
+  if(list.length>12){
+    const half=Math.max(12,Math.ceil(list.length/2));
+    rows=Array.from({length:half},(_,i)=>[...list[i],...(list[half+i]||[half+i+1,'',''])]);
+    heads=[...heads,...heads];
+  } else {
+    rows=list;
+    while(rows.length<12) rows.push([rows.length+1,'','']);
+  }
+  return nfePaper({
+    s,
+    title:s.title||'ROAD CHALLAN',
+    noLabel:'Challan No.',
+    no,
+    date:c.date,
+    sigImg,
+    stamp:s.stamp||'NOT FOR SALE\nONLY DISPLAY',
+    leftSign:'Received By (Name & Sign)',
+    body:`<div style="font-size:${fs}px;line-height:1.8"><div>${fill(s.body1)}</div><div>${fill(s.body2)}</div><div>Driver Name: ____________________ &nbsp; Driver Phone: ________________</div><div>${fill(s.body3)}</div></div>`+nfeTable(heads,rows)
+  });
+}
 
-// render challan paper
 function render(no){
   const v=id=>document.getElementById(id).value.trim();
-  const s=getS();
-  const vno=v('vno'), from=v('from'), to=v('to'), occ=v('occ');
-  const matStr=mats.length?mats.map(m=>`${m.n} – ${m.q}`).join(', '):'—';
-  const sigPart=sig
-    ?`<img src="${sig}" style="max-width:320px;max-height:130px;object-fit:contain;display:block;margin:0 auto"/>`
-    :`<div style="font-family:cursive;font-size:18px;color:#333;margin:3px 0;letter-spacing:1px">${s.signame}</div>`;
-  const stampLines = s.stamp.split('\n').join('<br/>');
-  document.getElementById('paper').innerHTML=`
-    <div class="challan-no-box ${no?'':'preview-mode'}"><div class="challan-no-label">Challan No.</div><div class="challan-no-value">${no||'Preview'}</div></div>
-    <div class="ph">
-      <div class="pc" style="color:${s.cHeader}">${s.name}</div>
-      <div class="ps" style="color:${s.cHeader}">${s.sub}</div>
-      <div class="pm" style="color:${s.cHeader}">Trade Reg No.: ${s.reg} &nbsp;|&nbsp; Electrical License No: ${s.lic}</div>
-      <div class="pm" style="color:${s.cHeader}">${s.desc}</div>
-      <div class="pm" style="color:${s.cHeader}">${s.addr} &nbsp;|&nbsp; Ph: ${s.phone}</div>
-    </div>
-    <hr class="phr"/>
-    <div class="pt" style="color:${s.cTitle}">${s.title}</div>
-    <div class="pb" style="font-size:${s.fontSize||17}px">
-      <p>${applyBodyText(s.body1,s,vno,from,to,occ)}</p>
-      <p>${applyBodyText(s.body2,s,vno,from,to,occ)}</p>
-      <p>${applyBodyText(s.body3,s,vno,from,to,occ)}</p>
-    </div>
-    <div class="pml">Materials:</div>
-    <div class="pmi" style="font-size:${s.fontSize||17}px">${matStr}</div>
-    <div class="pf">
-      <div>
-        <div class="pd">Date: - ${fmtDate(v('dt'))}</div>
-        <div class="pns" style="margin-top:8px;color:${s.cStamp};font-size:${s.stampSize||14}px">${stampLines}</div>
-      </div>
-      <div class="psig">
-        ${sigPart}
-        <div style="font-size:14px;font-weight:700;color:#333;margin-top:6px;letter-spacing:0.5px">${s.name.toUpperCase()}</div>
-      </div>
-    </div>`;
+  const activeNo = no || (editingId ? (challans.find(x=>x.id===editingId)?.challanNo || 'Preview') : 'Preview');
+  document.getElementById('paper').innerHTML=buildChallanPaper(
+    getS(),
+    {vehicleNo:v('vno'),fromCity:v('from'),toCity:v('to'),occasion:v('occ'),date:fmtDate(v('dt')),materials:mats},
+    activeNo,
+    sig
+  );
 }
 
-// save
+// ── SAVE / WHATSAPP ────────────────────────────────────────
+let _saving=false;
 async function saveChallan(){
+  if(_saving) return;
   const v=id=>document.getElementById(id).value.trim();
-  if(!v('vno')){alert('Enter vehicle number');return}
-  if(!v('from')||!v('to')){alert('Enter From and To cities');return}
-  if(!mats.length){alert('Add at least one material');return}
+  if(!v('vno')){toast('Enter vehicle number',true);return;}
+  if(!v('from')||!v('to')){toast('Enter From and To cities',true);return;}
+  if(!mats.length){toast('Add at least one material',true);return;}
+  if(!wsCode){toast('No workspace selected',true);return;}
+  if(!navigator.onLine||!window._firebaseReady){toast('You are offline. Connect to save safely.',true);return;}
 
-  if(editingId){
-    const idx=challans.findIndex(x=>x.id===editingId);
-    if(idx>-1){
-      const updated={...challans[idx],vehicleNo:v('vno'),fromCity:v('from'),toCity:v('to'),
-        occasion:v('occ')||'Mela',date:fmtDate(v('dt')),
-        materials:JSON.parse(JSON.stringify(mats)),sig};
-      if(window._firebaseReady){
+  _saving=true;
+  const saveBtn=document.getElementById('save-btn');
+  saveBtn.disabled=true;
+  const overrideOn=document.getElementById('override-toggle').checked;
+  try{
+    if(editingId){
+      const idx=challans.findIndex(x=>x.id===editingId);
+      if(idx>-1){
+        const updated={...challans[idx],vehicleNo:v('vno'),fromCity:v('from'),toCity:v('to'),
+          occasion:v('occ')||'Mela',date:fmtDate(v('dt')),
+          materials:JSON.parse(JSON.stringify(mats)),sig,
+          settings:overrideOn?getS():null};
         setSyncStatus('syncing');
         await window._fsSetDoc(window._fsDoc(window._db,'workspaces',wsCode,'challans',updated.id), updated);
-      } else {
-        challans[idx]=updated; lsSet('challans',challans);
+        render(updated.challanNo);
+        toast('✅ Updated '+updated.challanNo);
       }
-      render(updated.challanNo);
-      alert(`✅ Updated ${updated.challanNo}`);
-      editingId=null;
-      document.querySelector('.b-save').textContent='💾 Save';
-      const backBtn=document.getElementById('edit-back-btn');
-      if(backBtn) backBtn.style.display='none';
+      return;
     }
-    return;
-  }
 
-  const no = await makeNo();
-  const overrideOn = document.getElementById('override-toggle').checked;
-  const c={id:Date.now().toString(),challanNo:no,vehicleNo:v('vno'),
-    fromCity:v('from'),toCity:v('to'),occasion:v('occ')||'Mela',
-    date:fmtDate(v('dt')),materials:JSON.parse(JSON.stringify(mats)),
-    sig, settings: overrideOn ? getS() : null,
-    createdAt:Date.now()};
-  if(window._firebaseReady){
+    const no = await makeNo();
+    const c={id:Date.now().toString(),challanNo:no,vehicleNo:v('vno'),
+      fromCity:v('from'),toCity:v('to'),occasion:v('occ')||'Mela',
+      date:fmtDate(v('dt')),materials:JSON.parse(JSON.stringify(mats)),
+      sig, settings:overrideOn?getS():null,
+      createdAt:Date.now()};
     setSyncStatus('syncing');
     await window._fsSetDoc(window._fsDoc(window._db,'workspaces',wsCode,'challans',c.id), c);
-  } else {
-    challans.unshift(c); lsSet('challans',challans);
-    document.getElementById('hcount').textContent=challans.length;
+    bumpItemFrequencies(mats);
+    editingId=c.id;
+    saveBtn.textContent='💾 Update Challan';
+    render(no);
+    toast('✅ Saved as '+no);
+  }catch(e){
+    setSyncStatus('offline');
+    toast('Not saved: '+(e.message||'Error'),true);
+  }finally{
+    _saving=false;
+    saveBtn.disabled=false;
   }
-  render(no);
-  alert(`✅ Saved as ${no}`);
 }
 
-// whatsapp
 function sendWA(c){
-  c=c||{challanNo:'(unsaved)',vehicleNo:document.getElementById('vno').value,
+  const activeS=(c&&c.settings)||getS();
+  c=c||{challanNo:editingId?(challans.find(x=>x.id===editingId)?.challanNo||'(unsaved)'):'(unsaved)',
+    vehicleNo:document.getElementById('vno').value,
     fromCity:document.getElementById('from').value,toCity:document.getElementById('to').value,
     occasion:document.getElementById('occ').value||'Mela',
     date:fmtDate(document.getElementById('dt').value),materials:mats};
-  const lines=c.materials.map(m=>`  • ${m.n||m.name} – ${m.q||m.qty}`).join('\n');
-  const msg=`🚛 *ROAD CHALLAN – New Friends Electric*\n━━━━━━━━━━━━━━━━━━━━\n📋 Challan No: ${c.challanNo}\n🚛 Vehicle: ${c.vehicleNo}\n📍 From: ${c.fromCity}\n🏁 To: ${c.toCity}\n🎪 Occasion: ${c.occasion}\n📅 Date: ${c.date}\n\n📦 *Materials:*\n${lines}\n\n━━━━━━━━━━━━━━━━━━━━\n_Trade Reg: 1774 | Lic: 2022176510574_\n_Bas Bagan, Kolkata, WB 700121_\n_Ph: 9143190892 / 9831470370_\n_NOT FOR SALE – ONLY DISPLAY_`;
+  const lines=(c.materials||[]).map(m=>`  • ${m.n||m.name} – ${m.q||m.qty}`).join('\n');
+  const stampText=(activeS.stamp||'NOT FOR SALE\nONLY DISPLAY').replace(/\r?\n/g,' – ');
+  const msg=`🚛 *${activeS.title||'ROAD CHALLAN'} – ${activeS.name||'New Friends Electric'}*\n━━━━━━━━━━━━━━━━━━━━\n📋 Challan No: ${c.challanNo}\n🚛 Vehicle: ${c.vehicleNo}\n📍 From: ${c.fromCity}\n🏁 To: ${c.toCity}\n🎪 Occasion: ${c.occasion}\n📅 Date: ${c.date}\n\n📦 *Materials:*\n${lines}\n\n━━━━━━━━━━━━━━━━━━━━\n_Trade Reg: ${activeS.reg||'1774'} | Lic: ${activeS.lic||'2022176510574'}_\n_${activeS.addr||'Bas Bagan, Kolkata, WB 700121'}_\n_Ph: ${activeS.phone||'9143190892 / 9831470370'}_\n_${stampText}_`;
   window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
 
-// history
+// ── HISTORY ────────────────────────────────────────────────
 function renderHistory(){
+  const e=nfeEsc;
   document.getElementById('hcount').textContent=challans.length;
   if(!challans.length){
     document.getElementById('hist').innerHTML='<div class="hempty">📄 No challans yet. Create one!</div>';
@@ -1134,112 +1271,101 @@ function renderHistory(){
   }
   document.getElementById('hist').innerHTML=`<div class="hgrid">${challans.map(c=>`
     <div class="hcard">
-      <div class="ht"><span class="hno">${c.challanNo}</span><span class="hdt">${c.date}</span></div>
+      <div class="ht"><span class="hno">${e(c.challanNo)}</span><span class="hdt">${e(c.date)}</span></div>
       <div class="hrt">
-        <div class="hcity"><div class="hcl">FROM</div><div class="hcn">${c.fromCity}</div></div>
+        <div class="hcity"><div class="hcl">FROM</div><div class="hcn">${e(c.fromCity)}</div></div>
         <span style="color:var(--accent);font-size:18px">→</span>
-        <div class="hcity" style="text-align:right"><div class="hcl">TO</div><div class="hcn">${c.toCity}</div></div>
+        <div class="hcity" style="text-align:right"><div class="hcl">TO</div><div class="hcn">${e(c.toCity)}</div></div>
       </div>
-      <div class="hsub">🚛 ${c.vehicleNo} &nbsp;|&nbsp; 🎪 ${c.occasion}</div>
-      <div class="hm">${c.materials.map(m=>`${m.n||m.name} (${m.q||m.qty})`).join(' · ')}</div>
+      <div class="hsub">🚛 ${e(c.vehicleNo)} &nbsp;|&nbsp; 🎪 ${e(c.occasion)}</div>
+      <div class="hm">${(c.materials||[]).map(m=>`${e(m.n||m.name)} (${e(m.q||m.qty)})`).join(' · ')}</div>
       <div class="hbtns">
-        <button class="hb hb-v" onclick='viewC("${c.id}")'>👁 View</button>
-        <button class="hb hb-e" onclick='editC("${c.id}")'>✏️ Edit</button>
-        <button class="hb hb-r" onclick='retTrip("${c.id}")'>🔄 Return</button>
-        <button class="hb hb-w" onclick='sendWA(challans.find(x=>x.id==="${c.id}"))'>📱 WA</button>
-        <button class="hb hb-d" onclick='delC("${c.id}")'>🗑 Del</button>
+        <button type="button" class="hb hb-v" onclick='viewC("${e(c.id)}")'>👁 View</button>
+        <button type="button" class="hb hb-e" onclick='editC("${e(c.id)}")'>✏️ Edit</button>
+        <button type="button" class="hb hb-r" onclick='retTrip("${e(c.id)}")'>🔄 Return</button>
+        <button type="button" class="hb hb-w" onclick='sendWA(challans.find(x=>x.id==="${e(c.id)}"))'>📱 WA</button>
+        <button type="button" class="hb hb-d" onclick='delC("${e(c.id)}")'>🗑 Del</button>
       </div>
     </div>`).join('')}</div>`;
 }
 
 function viewC(id){
   const c=challans.find(x=>x.id===id); if(!c)return;
-  const s = c.settings || settings;
-  const matStr=c.materials.map(m=>`${m.n||m.name} – ${m.q||m.qty}`).join(', ');
-  const sigPart=c.sig
-    ?`<img src="${c.sig}" style="max-width:320px;max-height:130px;object-fit:contain;display:block;margin:0 auto"/>`
-    :`<div style="font-family:cursive;font-size:18px;color:#333;margin:3px 0">${s.signame||'Rakesh Shaw'}</div>`;
-  const stampLines=(s.stamp||'NOT FOR SALE\nONLY DISPLAY').split('\n').join('<br/>');
-  const hl=s.cHl||'#ffe87a';
-  document.getElementById('mbody').innerHTML=`
-    <div style="background:#fff;color:#111;border-radius:10px;padding:20px 22px;font-family:'Noto Sans',sans-serif;font-size:12px;line-height:1.6">
-      <div class="ph">
-        <div class="pc" style="color:${s.cHeader||'#1a90d4'}">${s.name}</div>
-        <div class="ps" style="color:${s.cHeader||'#1a90d4'}">${s.sub}</div>
-        <div class="pm" style="color:${s.cHeader||'#1a90d4'}">Trade Reg: ${s.reg} | Lic: ${s.lic}</div>
-        <div class="pm" style="color:${s.cHeader||'#1a90d4'}">${s.addr} | Ph: ${s.phone}</div>
-      </div>
-      <hr class="phr"/>
-      <div class="pt" style="color:${s.cTitle||'#c8980a'}">${s.title||'ROAD CHALLAN'}</div>
-      <div class="pn">Challan No: ${c.challanNo}</div>
-      <div class="pb">
-        <p>Truck <span class="hl" style="background:${hl}">${c.vehicleNo}</span> from <span class="hl" style="background:${hl}">${c.fromCity}</span> → <span class="hl" style="background:${hl}">${c.toCity}</span> for <strong>${c.occasion}</strong>.</p>
-        <p>Carrying electrical lighting &amp; decoration materials for the event.</p>
-      </div>
-      <div class="pml">Materials:</div><div class="pmi">${matStr}</div>
-      <div class="pf">
-        <div><div class="pd">Date: - ${c.date}</div><div class="pns" style="margin-top:7px;color:${s.cStamp||'#ee0000'};font-size:${s.stampSize||14}px">${stampLines}</div></div>
-        <div class="psig">${sigPart}<div style="font-size:14px;font-weight:700;color:#333;margin-top:6px;letter-spacing:0.5px">${s.name.toUpperCase()}</div></div>
-      </div>
-    </div>`;
+  document.getElementById('mbody').innerHTML=buildChallanPaper(c.settings||settings,c,c.challanNo,c.sig);
   document.getElementById('macts').innerHTML=`
-    <button class="btn b-wa" onclick='sendWA(challans.find(x=>x.id==="${id}"))'>📱 WhatsApp</button>
-    <button class="btn b-pdf" onclick="document.body.classList.add('printing-modal');printFit(document.querySelector('#mbody > div'));document.body.classList.remove('printing-modal')">🖨 Print / PDF</button>`;
+    <button type="button" class="btn b-wa" onclick='sendWA(challans.find(x=>x.id==="${nfeEsc(id)}"))'>📱 WhatsApp</button>
+    <button type="button" class="btn b-pdf" onclick="printModalPaper()">🖨 Print / PDF</button>`;
   document.getElementById('mbg').classList.add('open');
+}
+
+function printModalPaper(){
+  document.body.classList.add('printing-modal');
+  printFit(document.querySelector('#mbody > div'));
+  document.body.classList.remove('printing-modal');
 }
 
 function editC(id){
   const c=challans.find(x=>x.id===id); if(!c)return;
-  // store editing id so save overwrites instead of creating new
   editingId=id;
-  // parse stored date back to yyyy-mm-dd for the date input
   const rawDate=c.date?c.date.split('-').reverse().join('-'):'';
   document.getElementById('vno').value=c.vehicleNo||'';
   document.getElementById('from').value=c.fromCity||'';
   document.getElementById('to').value=c.toCity||'';
   document.getElementById('occ').value=c.occasion||'';
   document.getElementById('dt').value=rawDate;
-  mats=JSON.parse(JSON.stringify(c.materials));
-  if(c.sig){sig=c.sig;const img=document.getElementById('sigimg');img.src=sig;img.style.display='block';document.getElementById('sighint').textContent='✅ Loaded';}
+  mats=normalizeMats(JSON.parse(JSON.stringify(c.materials||[])));
+  setSigUI(c.sig||'');
+  const ovToggle=document.getElementById('override-toggle');
+  if(c.settings){
+    ovToggle.checked=true;
+    toggleOverride(true,c.settings);
+  } else {
+    ovToggle.checked=false;
+    toggleOverride(false);
+  }
   renderMats();
   showTab('create',document.querySelectorAll('.tab')[0]);
-  document.querySelectorAll('.tab')[1].classList.remove('on');
   closeMod();
-  document.querySelector('.b-save').textContent='💾 Update Challan';
-  // show back button
+  document.getElementById('save-btn').textContent='💾 Update Challan';
   let backBtn = document.getElementById('edit-back-btn');
   if(!backBtn){
     backBtn = document.createElement('button');
+    backBtn.type = 'button';
     backBtn.id = 'edit-back-btn';
     backBtn.className = 'btn b-rst';
     backBtn.innerHTML = '← Back to History';
-    backBtn.onclick = ()=>{ reset(); showTab('history', document.querySelectorAll('.tab')[1]); document.querySelectorAll('.tab')[0].classList.remove('on'); };
+    backBtn.onclick = ()=>{ reset(); showTab('history', document.querySelectorAll('.tab')[1]); };
     document.querySelector('.actions').appendChild(backBtn);
   }
-  backBtn.style.display='flex';
+  backBtn.style.display='inline-flex';
 }
 
 function retTrip(id){
   const c=challans.find(x=>x.id===id); if(!c)return;
-  document.getElementById('vno').value=c.vehicleNo;
-  document.getElementById('from').value=c.toCity;
-  document.getElementById('to').value=c.fromCity;
-  document.getElementById('occ').value=c.occasion;
-  document.getElementById('dt').value=new Date().toISOString().slice(0,10);
-  mats=JSON.parse(JSON.stringify(c.materials));
-  if(c.sig){sig=c.sig;const img=document.getElementById('sigimg');img.src=sig;img.style.display='block';document.getElementById('sighint').textContent='✅ Loaded';}
+  editingId=null;
+  document.getElementById('save-btn').textContent='💾 Save';
+  const backBtn=document.getElementById('edit-back-btn');
+  if(backBtn) backBtn.style.display='none';
+  document.getElementById('vno').value=c.vehicleNo||'';
+  document.getElementById('from').value=c.toCity||'';
+  document.getElementById('to').value=c.fromCity||'';
+  document.getElementById('occ').value=c.occasion||'';
+  document.getElementById('dt').value=localYMD();
+  mats=normalizeMats(JSON.parse(JSON.stringify(c.materials||[])));
+  setSigUI(c.sig||'');
+  document.getElementById('override-toggle').checked=false;
+  toggleOverride(false);
   renderMats();
   showTab('create',document.querySelectorAll('.tab')[0]);
-  document.querySelectorAll('.tab')[1].classList.remove('on');
   closeMod();
 }
 
 function delC(id){
   if(!confirm('Delete this challan?'))return;
+  if(editingId===id) reset();
   if(window._firebaseReady){
     setSyncStatus('syncing');
     window._fsDeleteDoc(window._fsDoc(window._db,'workspaces',wsCode,'challans',id));
-    // onSnapshot will update the list automatically
   } else {
     challans=challans.filter(x=>x.id!==id);
     lsSet('challans',challans);
@@ -1252,16 +1378,20 @@ function reset(){
   document.getElementById('from').value='';
   document.getElementById('to').value='';
   document.getElementById('occ').value='';
-  document.getElementById('dt').value=new Date().toISOString().slice(0,10);
-  mats=[]; renderMats();
+  document.getElementById('dt').value=localYMD();
+  mats=[];
+  clearSig(false);
+  document.getElementById('override-toggle').checked=false;
+  toggleOverride(false);
   editingId=null;
-  document.querySelector('.b-save').textContent='💾 Save';
+  document.getElementById('save-btn').textContent='💾 Save';
   const backBtn=document.getElementById('edit-back-btn');
   if(backBtn) backBtn.style.display='none';
+  renderMats();
 }
 
 function printFit(el){
-  // A4 at 96dpi minus 8mm margins each side ≈ 780px usable height
+  if(!el) return;
   const pageH = 1050;
   const contentH = el.scrollHeight;
   const scale = contentH > pageH ? (pageH / contentH) : 1;
@@ -1270,19 +1400,20 @@ function printFit(el){
   document.documentElement.style.removeProperty('--print-scale');
 }
 
-function closeMod(){document.getElementById('mbg').classList.remove('open')}
+function closeMod(){document.getElementById('mbg').classList.remove('open');}
+
+loadSettingsUI();
+renderMats();
+document.getElementById('hcount').textContent=challans.length;
+addEventListener('load',()=>render());
 
 // Register Service Worker for PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./service-worker.js')
       .then(registration => {
-        // Check for updates every time the page loads
         registration.update();
-
-        // A new SW is waiting — show update banner
         if (registration.waiting) showUpdateBanner(registration.waiting);
-
         registration.addEventListener('updatefound', () => {
           const newSW = registration.installing;
           newSW.addEventListener('statechange', () => {
@@ -1294,7 +1425,6 @@ if ('serviceWorker' in navigator) {
       })
       .catch(err => console.log('ServiceWorker registration failed:', err));
 
-    // When the new SW takes over, reload to get fresh app
     let refreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!refreshing) { refreshing = true; window.location.reload(); }
@@ -1303,53 +1433,16 @@ if ('serviceWorker' in navigator) {
 }
 
 function showUpdateBanner(sw) {
+  if(document.getElementById('update-banner')) return;
   const banner = document.createElement('div');
   banner.id = 'update-banner';
   banner.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1e2335;border:1px solid #00c6ff;border-radius:12px;padding:12px 18px;display:flex;align-items:center;gap:12px;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.5);font-family:Noto Sans,sans-serif;font-size:13px;color:#e8eaf0;white-space:nowrap';
   banner.innerHTML = `<span>🔄 New version available</span>
-    <button onclick="document.getElementById('update-banner').remove()" style="background:none;border:1px solid #2a3050;color:#7a84a0;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12px">Later</button>
-    <button id="do-update" style="background:#00c6ff;border:none;color:#001520;border-radius:7px;padding:5px 12px;cursor:pointer;font-family:Rajdhani,sans-serif;font-weight:700;font-size:13px">Update Now</button>`;
+    <button type="button" onclick="document.getElementById('update-banner').remove()" style="background:none;border:1px solid #2a3050;color:#8a94b2;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12px">Later</button>
+    <button type="button" id="do-update" style="background:#00c6ff;border:none;color:#001520;border-radius:7px;padding:5px 12px;cursor:pointer;font-family:Rajdhani,sans-serif;font-weight:700;font-size:13px">Update Now</button>`;
   document.body.appendChild(banner);
   document.getElementById('do-update').onclick = () => { sw.postMessage('skipWaiting'); };
 }
-
-// Install prompt for PWA
-let deferredPrompt;
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  // You can show an install button here if you want
-  console.log('PWA install available');
-});
-</script>
-<script src="nfe-paper.js"></script>
-<script>
-(function(){
-  const challan=(s,c,no,sigImg)=>{
-    const e=nfeEsc, blank='______________';
-    const fill=t=>e(t||'').replace(/{vehicle}/g,`<b><u>${e(c.vehicleNo||blank)}</u></b>`).replace(/{from}/g,`<b><u>${e(c.fromCity||blank)}</u></b>`).replace(/{to}/g,`<b><u>${e(c.toCity||blank)}</u></b>`).replace(/{occasion}/g,`<b>${e(c.occasion||blank)}</b>`).replace(/{company}/g,`<b>${e(s.name)}</b>`);
-    const list=(c.materials||[]).map((m,i)=>[i+1,e(m.n||m.name),e(m.q||m.qty)]);
-    let heads=['S.No.','Materials','Quantity'], rows;
-    if(list.length>12){
-      const half=Math.max(12,Math.ceil(list.length/2));
-      rows=Array.from({length:half},(_,i)=>[...list[i],...(list[half+i]||['','',''])]);
-      heads=[...heads,...heads];
-    } else {
-      rows=list;
-      while(rows.length<12) rows.push([rows.length+1,'','']);
-    }
-    return nfePaper({s,title:s.title||'ROAD CHALLAN',noLabel:'Challan No.',no,date:c.date,sigImg,stamp:s.stamp||'NOT FOR SALE ONLY DISPLAY',leftSign:'Received By (Name &amp; Sign)',
-      body:`<div style="font-size:14px;line-height:1.9"><div>${fill(s.body1)}</div><div>${fill(s.body2)}</div><div>Driver Name: ____________________ &nbsp; Driver Phone: ________________</div><div>${fill(s.body3)}</div></div>`+nfeTable(heads,rows)});
-  };
-  window.render=no=>{
-    const v=id=>document.getElementById(id).value.trim();
-    document.getElementById('paper').innerHTML=challan(getS(),{vehicleNo:v('vno'),fromCity:v('from'),toCity:v('to'),occasion:v('occ'),date:fmtDate(v('dt')),materials:mats},no||'Preview',sig);
-  };
-  const oldView=window.viewC;
-  window.viewC=id=>{oldView(id);const c=challans.find(x=>x.id===id);if(c)document.getElementById('mbody').innerHTML=challan(c.settings||settings,c,c.challanNo,c.sig);};
-  render();
-  addEventListener('load',()=>render());
-})();
 </script>
 </body>
 </html>

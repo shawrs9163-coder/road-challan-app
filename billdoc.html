@@ -1,27 +1,188 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NFE Billing</title>
-<style>:root{--bg:#0f1117;--surf:#181c27;--card:#1e2335;--border:#2a3050;--accent:#00c6ff;--gold:#f5c842;--text:#e8eaf0;--muted:#7a84a0}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;font-family:'Noto Sans',Arial,sans-serif;background:var(--bg);color:var(--text)}
-.top{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;background:var(--surf);border-bottom:1px solid var(--border);font-weight:700;color:var(--accent)}.top b{color:var(--gold)}.top a{color:var(--text);text-decoration:none;background:var(--card);padding:7px 14px;border-radius:8px;font-size:13px}
-main{display:grid;grid-template-columns:390px 1fr}aside{background:var(--surf);border-right:1px solid var(--border);padding:18px;min-height:calc(100vh - 57px)}section{padding:18px;min-width:0}
-h2,h3,.lbl{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:12px 0 8px}
-input,button{font:inherit;font-size:13px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);margin-bottom:7px}input{width:100%;color-scheme:dark}input:focus{outline:0;border-color:var(--accent)}button{cursor:pointer;font-weight:700}
-#save{background:var(--gold);color:#151515}#print{background:var(--accent);color:#001520}.r{display:grid;grid-template-columns:1fr 62px 80px 40px;gap:6px}
-#paper{max-width:760px;background:#fff;padding:22px;border-radius:12px}a{color:var(--accent)}
-@media(max-width:780px){main{display:block}aside{min-height:0}section{overflow-x:auto}#paper{min-width:560px}}
-@page{size:A4;margin:8mm}@media print{body{background:#fff}.no{display:none}main{display:block}section{padding:0}#paper{padding:0;max-width:none;min-width:0}}</style></head><body>
-<div class="top no"><span>NEW FRIENDS <b>ELECTRIC</b></span><a href="./index.html">🏠 Home</a></div>
-<main><aside class="no"><h2 id="h"></h2>
-<div class="lbl">Customer details</div>
-<input id="cust" placeholder="Customer name"><input id="phone" placeholder="Phone"><input id="addr" placeholder="Address / venue"><input id="occ" placeholder="Occasion"><input id="date" type="date">
-<div class="lbl">Items</div><div id="rows"></div><button id="add">+ Item</button>
-<input id="gst" type="number" placeholder="GST % (leave empty if none)"><input id="note" placeholder="Note / advance / validity">
-<button id="save">💾 Save</button> <button id="new">↺ New</button> <button id="print" onclick="window.print()">🖨 Print / PDF</button>
-<h3>History (tap to open)</h3><div id="hist"></div></aside>
-<section><div class="lbl no">Live preview</div><div id="paper"></div></section></main>
-<script src="nfe-paper.js"></script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NFE Billing – New Friends Electric</title>
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NFE Billing">
+<meta name="theme-color" content="#00c6ff">
+
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0f1117;--surf:#181c27;--card:#1e2335;--border:#2a3050;--accent:#00c6ff;--gold:#f5c842;--red:#ff4e4e;--green:#25D366;--text:#e8eaf0;--muted:#8a94b2}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:var(--bg);color:var(--text);font-family:'Noto Sans',Arial,sans-serif;min-height:100vh}
+
+/* HEADER */
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--surf);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50}
+.logo{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--accent);white-space:nowrap}
+.logo b{color:var(--gold)}
+.hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ws-badge{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;color:var(--gold);background:#1c1800;border:1px solid #f5c84244;border-radius:6px;padding:4px 8px;letter-spacing:1px;white-space:nowrap}
+.nav-pills{display:flex;gap:4px;background:var(--card);border-radius:9px;padding:3px}
+.nav-pill{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;padding:6px 12px;border-radius:6px;color:var(--muted);text-decoration:none;white-space:nowrap;transition:all .15s}
+.nav-pill:hover{color:var(--text)}
+.nav-pill.on{background:var(--accent);color:#001520;color-scheme:light}
+
+/* LAYOUT */
+main{display:grid;grid-template-columns:430px 1fr;min-height:calc(100vh - 52px)}
+aside{background:var(--surf);border-right:1px solid var(--border);padding:20px;overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 52px);min-width:0}
+section{padding:20px;overflow-y:auto;max-height:calc(100vh - 52px);min-width:0}
+
+/* FORM */
+h2,h3,.lbl{font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
+h2:first-child{margin-top:0;font-size:15px;color:var(--accent)}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
+input,button{font:inherit;font-size:13px;padding:9px 11px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text)}
+input{width:100%;margin-bottom:10px;color-scheme:dark;outline:none;transition:border-color .2s}
+input:focus{border-color:var(--accent)}
+button{cursor:pointer;font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g2-tax{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px}
+
+/* SIGNATURE */
+.sig-box{border:2px dashed var(--border);border-radius:10px;padding:12px 16px;text-align:center;cursor:pointer;background:var(--card);transition:border-color .2s;margin-bottom:8px}
+.sig-box:hover{border-color:var(--accent)}
+.sig-box img{max-height:55px;max-width:220px;object-fit:contain;display:none;margin:0 auto}
+.sig-box p{font-size:12px;color:var(--muted);margin-top:4px}
+.sig-clear{display:none;background:none;border:1px solid #3a2020;color:var(--red);border-radius:7px;padding:4px 10px;font-size:11px;margin-bottom:10px}
+
+/* ITEM ROWS */
+.r{display:grid;grid-template-columns:minmax(0,1fr) 64px 78px 34px;gap:6px;margin-bottom:6px;align-items:center}
+.r input{margin-bottom:0;min-width:0;padding:8px 9px}
+.r .del{height:34px;padding:0;border:1px solid #3a2020;background:none;color:var(--red);display:flex;align-items:center;justify-content:center}
+.r .del:hover:not(:disabled){background:#3a2020}
+.add-item{margin:6px 0 12px;font-family:'Rajdhani',sans-serif;font-size:13px;padding:7px 12px;background:var(--card);border:1px dashed var(--border);color:var(--gold)}
+.add-item:hover{border-color:var(--gold)}
+
+/* ACTIONS */
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{border:none;border-radius:9px;padding:9px 12px;font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:6px;transition:all .15s}
+.btn:hover:not(:disabled){opacity:.9;transform:translateY(-1px)}
+#save{background:var(--gold);color:#111;color-scheme:light}
+#wa{background:var(--green);color:#fff}
+#print{background:var(--accent);color:#001520;color-scheme:light}
+#new{background:var(--card);color:var(--muted);border:1px solid var(--border)}
+
+/* HISTORY */
+.hist-list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.hist-item{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:6px 8px}
+.hist-item.cur{border-color:var(--gold)}
+.hist-open{flex:1;min-width:0;text-align:left;background:none;border:none;color:var(--text);padding:4px;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist-open:hover{color:var(--accent)}
+.hist-del{background:#1a0a0a;border:1px solid #ff4e4e33;color:var(--red);border-radius:6px;padding:4px 8px;font-size:12px}
+
+/* PAPER */
+#paper{max-width:800px;width:100%;margin:0 auto;box-shadow:0 8px 40px rgba(0,0,0,.45)}
+
+/* TOAST */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1e2335;border:1px solid var(--accent);color:var(--text);padding:10px 18px;border-radius:10px;font-size:13px;font-weight:600;z-index:2000;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none;max-width:90vw;text-align:center}
+
+@media(max-width:780px){
+  .hdr{flex-wrap:wrap;padding:10px 12px;gap:8px}
+  .hdr-right{width:100%;justify-content:space-between;gap:6px}
+  .nav-pills{width:100%;display:grid;grid-template-columns:repeat(4,1fr)}
+  .nav-pill{padding:7px 4px;font-size:12px;text-align:center}
+  main{display:block}
+  aside,section{max-height:none;padding:14px}
+  aside{border-right:none;border-bottom:1px solid var(--border)}
+}
+@media(max-width:480px){
+  .g2,.g2-tax{grid-template-columns:1fr}
+}
+@page{size:A4;margin:8mm}
+@media print{
+  body{background:#fff}
+  .no,#toast{display:none!important}
+  main{display:block}
+  section{padding:0;max-height:none;overflow:visible}
+  #paper{box-shadow:none;max-width:none;transform-origin:top left;transform:scale(var(--print-scale,1));width:calc(100% / var(--print-scale,1))!important}
+}
+</style>
+</head>
+<body>
+
+<div class="hdr no">
+  <div class="logo">NEW FRIENDS <b>ELECTRIC</b></div>
+  <div class="hdr-right">
+    <span class="ws-badge" title="Workspace code">🏢 <span id="ws-code"></span></span>
+    <div id="sync-status" style="font-size:11px;font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px;white-space:nowrap">
+      <span id="sync-dot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block"></span>
+      <span id="sync-txt">Syncing…</span>
+    </div>
+    <nav class="nav-pills" aria-label="Document navigation">
+      <a class="nav-pill" href="./index.html">🏠 Home</a>
+      <a class="nav-pill" id="nav-bill" href="./billdoc.html?type=bill">🧾 Bill</a>
+      <a class="nav-pill" id="nav-qtn" href="./billdoc.html?type=quotation">📋 Quote</a>
+      <a class="nav-pill" href="./index.html#challan">🚛 Challan</a>
+    </nav>
+  </div>
+</div>
+
+<main>
+  <aside class="no">
+    <h2 id="h">BILL</h2>
+    <div class="lbl">Customer details</div>
+    <label for="cust">Customer Name</label>
+    <input id="cust" name="cust" autocomplete="name" placeholder="Customer name"/>
+    <div class="g2">
+      <div><label for="phone">Phone</label><input id="phone" name="phone" autocomplete="tel" placeholder="Phone"/></div>
+      <div><label for="date">Date</label><input id="date" name="date" type="date"/></div>
+    </div>
+    <label for="addr">Address / Venue</label>
+    <input id="addr" name="addr" autocomplete="street-address" placeholder="Address / venue"/>
+    <label for="occ">Occasion</label>
+    <input id="occ" name="occ" autocomplete="off" placeholder="Occasion"/>
+
+    <div class="lbl">Signature</div>
+    <div class="sig-box" id="sigbox" role="button" tabindex="0" onclick="document.getElementById('sigfile').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('sigfile').click();}">
+      <input type="file" id="sigfile" name="sigfile" accept="image/*" style="display:none"/>
+      <img id="sigimg" src="" alt="Uploaded signature"/>
+      <p id="sighint">📷 Tap to upload signature image</p>
+    </div>
+    <button type="button" class="sig-clear" id="sig-clear">✕ Remove signature</button>
+
+    <div class="lbl">Items</div>
+    <div id="rows"></div>
+    <button type="button" class="add-item" id="add">+ Item</button>
+
+    <div class="g2-tax">
+      <div><label for="gst">GST %</label><input id="gst" name="gst" type="number" min="0" step="any" placeholder="0 (if any)"/></div>
+      <div><label for="note">Note / Advance / Validity</label><input id="note" name="note" autocomplete="off" placeholder="Note / advance / validity"/></div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn" id="save">💾 Save</button>
+      <button type="button" class="btn" id="wa">📱 WhatsApp</button>
+      <button type="button" class="btn" id="print">🖨 Print / PDF</button>
+      <button type="button" class="btn" id="new">↺ New</button>
+    </div>
+
+    <h3>History (tap to open)</h3>
+    <div id="hist" class="hist-list"><span style="font-size:12px;color:var(--muted)">Loading history…</span></div>
+  </aside>
+
+  <section>
+    <div class="lbl no" style="margin-top:0">Live preview</div>
+    <div id="paper"></div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="nfe-paper.js?v=10"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import {getFirestore,collection,doc,onSnapshot,runTransaction,setDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import {getFirestore,collection,doc,deleteDoc,onSnapshot,runTransaction,setDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
 const db=getFirestore(initializeApp({
   apiKey: "AIzaSyCD-17_xQmS76OKAoW1lx9DPu6dhMOU3lI",
   authDomain: "rd-chalan.firebaseapp.com",
@@ -30,41 +191,258 @@ const db=getFirestore(initializeApp({
   messagingSenderId: "1053172467969",
   appId: "1:1053172467969:web:3db8d4599d8d8045157300"
 }));
-const ws=localStorage.getItem('ws_code'); if(!ws) location.replace('./index.html#challan');
+
+const ws=localStorage.getItem('ws_code');
+if(!ws) location.replace('./index.html');
+
 const bill=new URLSearchParams(location.search).get('type')!=='quotation';
 const COL=bill?'bills':'quotations', CNT=bill?'billCounter':'quotationCounter', PRE=bill?'BILL':'QTN', TITLE=bill?'BILL':'QUOTATION';
+document.title=(bill?'Bill':'Quotation')+' – New Friends Electric';
+document.getElementById(bill?'nav-bill':'nav-qtn').classList.add('on');
+if(ws) document.getElementById('ws-code').textContent=ws;
+
 const $=id=>document.getElementById(id), F=['cust','phone','addr','occ','date','gst','note'];
-const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let st={}; try{st=JSON.parse(localStorage.getItem('challan_settings'))||{}}catch(e){}
-let items,cur=null,list=[],busy=false;
-function fresh(){cur=null;items=[{n:'',q:'',r:''}];F.forEach(f=>$(f).value='');$('date').value=new Date().toLocaleDateString('en-CA');rows();}
-function rows(){$('rows').innerHTML=items.map((m,i)=>`<div class="r">${['n','q','r'].map(k=>`<input data-i="${i}" data-k="${k}" value="${esc(m[k])}" placeholder="${{n:'Item',q:'Qty',r:'Rate'}[k]}">`).join('')}<button data-del="${i}">✕</button></div>`).join('');draw();}
-function draw(){
-  const sub=items.reduce((a,m)=>a+(+m.q||0)*(+m.r||0),0), g=sub*(+$('gst').value||0)/100, money=x=>'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:2});
-  const rows=items.map((m,i)=>[i+1,esc(m.n),esc(m.q),esc(m.r),m.q&&m.r?money((+m.q)*(+m.r)):'']);
-  while(rows.length<10) rows.push([rows.length+1,'','','','']);
-  const tr=(l,v)=>`<tr><td colspan="4" style="${nfeTd};text-align:right"><b>${l}</b></td><td style="${nfeTd}"><b>${v}</b></td></tr>`;
-  $('paper').innerHTML=nfePaper({s:st,title:TITLE,noLabel:(bill?'Bill':'Quotation')+' No.',no:cur?.no||'Preview',date:$('date').value.split('-').reverse().join('-'),leftSign:bill?'Customer Signature':'Accepted By (Customer)',
-    body:`<div style="font-size:14px;line-height:1.9">Customer: <b>${esc($('cust').value)}</b> &nbsp; Phone: <b>${esc($('phone').value)}</b><br>Address / Venue: <b>${esc($('addr').value)}</b><br>Occasion: <b>${esc($('occ').value)}</b></div>`+nfeTable(['S.No.','Description','Qty','Rate (₹)','Amount (₹)'],rows,(+$('gst').value?tr('Subtotal',money(sub))+tr('GST '+esc($('gst').value)+'%',money(g)):'')+tr('Grand Total',money(sub+g)))+`<p style="font-size:13px">${esc($('note').value)}</p>`});
+const esc=nfeEsc;
+let st={};
+try{st=JSON.parse(localStorage.getItem('challan_settings'))||{};}catch(e){}
+
+let items=[{n:'',q:'',r:''}],cur=null,list=[],busy=false,sig='',loadedOnce=false,_toastTimer=null;
+
+function toast(msg,isErr=false){
+  const t=$('toast');
+  t.textContent=msg;
+  t.style.borderColor=isErr?'var(--red)':'var(--accent)';
+  t.style.display='block';
+  clearTimeout(_toastTimer);
+  _toastTimer=setTimeout(()=>t.style.display='none',3200);
 }
-document.addEventListener('input',e=>{const d=e.target.dataset;if(d.k)items[d.i][d.k]=e.target.value;draw();});
-$('rows').onclick=e=>{const i=e.target.dataset.del;if(i!==undefined&&items.length>1){items.splice(i,1);rows();}};
-$('add').onclick=()=>{items.push({n:'',q:'',r:''});rows();};
-$('new').onclick=fresh;
-$('save').onclick=async()=>{
-  if(busy)return; if(!$('cust').value.trim()){alert('Enter customer name');return}
-  if(!navigator.onLine){alert('You are offline. Connect to save, so numbers never repeat.');return}
-  busy=true;
-  try{
-    const data={items,createdAt:cur?.createdAt||Date.now()};F.forEach(f=>data[f]=$(f).value);
-    const ref=doc(db,'workspaces',ws,COL,cur?.id||String(Date.now()));
-    if(cur){data.no=cur.no;data.id=cur.id;await setDoc(ref,data);}
-    else await runTransaction(db,async tx=>{const c=doc(db,'workspaces',ws,'meta',CNT),s=await tx.get(c),n=(s.exists()?s.data().cnt:0)+1;data.no=PRE+'-'+String(n).padStart(4,'0');data.id=ref.id;tx.set(c,{cnt:n});tx.set(ref,data);});
-    cur=data;draw();alert('Saved as '+data.no);
-  }catch(e){alert('Not saved: '+e.message)}
-  busy=false;
+
+function setSyncStatus(state){
+  const dot=$('sync-dot'), txt=$('sync-txt');
+  if(state==='online'){dot.style.background='#25D366';txt.textContent='Synced';}
+  else if(state==='syncing'){dot.style.background='#f5c842';txt.textContent='Syncing…';}
+  else{dot.style.background='#ff4e4e';txt.textContent='Offline';}
+}
+
+function setSigUI(dataUrl){
+  sig=dataUrl||'';
+  if(sig){
+    $('sigimg').src=sig; $('sigimg').style.display='block';
+    $('sighint').textContent='✅ Loaded – tap to change';
+    $('sig-clear').style.display='inline-block';
+  } else {
+    $('sigimg').removeAttribute('src'); $('sigimg').style.display='none';
+    $('sighint').textContent='📷 Tap to upload signature image';
+    $('sig-clear').style.display='none';
+    $('sigfile').value='';
+  }
+}
+
+$('sigfile').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=ev=>{setSigUI(ev.target.result);draw();};
+  r.readAsDataURL(f);
 };
-fresh(); $('h').textContent=TITLE;
-if(ws) onSnapshot(collection(db,'workspaces',ws,COL),q=>{list=q.docs.map(d=>d.data()).sort((a,b)=>b.createdAt-a.createdAt);$('hist').innerHTML=list.map((d,i)=>`<p><a href="#" data-o="${i}">${esc(d.no)} – ${esc(d.cust)} – ${esc(d.date)}</a></p>`).join('')||'Nothing yet';},e=>$('hist').textContent='Cannot load: '+e.message);
-$('hist').onclick=e=>{const i=e.target.dataset.o;if(i===undefined)return;e.preventDefault();cur=list[i];F.forEach(f=>$(f).value=cur[f]||'');items=structuredClone(cur.items);rows();scrollTo(0,0);};
-</script></body></html>
+$('sig-clear').onclick=()=>{setSigUI('');draw();};
+
+function hasUnsavedInput(){
+  return Boolean($('cust').value.trim()||$('phone').value.trim()||$('addr').value.trim()||$('occ').value.trim()||$('note').value.trim()||$('gst').value.trim()||items.some(m=>m.n||m.q||m.r));
+}
+
+function fresh(skipConfirm=false){
+  if(!skipConfirm && !cur && hasUnsavedInput() && !confirm('Clear current entries and start a new '+(bill?'bill':'quotation')+'?')) return;
+  cur=null;
+  items=[{n:'',q:'',r:''}];
+  F.forEach(f=>$(f).value='');
+  $('date').value=new Date().toLocaleDateString('en-CA');
+  setSigUI('');
+  $('save').textContent='💾 Save';
+  rows();
+  renderHist();
+}
+
+function rows(){
+  const single=items.length<=1;
+  $('rows').innerHTML=items.map((m,i)=>`<div class="r">
+    <input id="item-n-${i}" name="item-n-${i}" data-i="${i}" data-k="n" aria-label="Item ${i+1} name" value="${esc(m.n)}" placeholder="Item"/>
+    <input id="item-q-${i}" name="item-q-${i}" data-i="${i}" data-k="q" type="number" min="0" step="any" aria-label="Item ${i+1} quantity" value="${esc(m.q)}" placeholder="Qty"/>
+    <input id="item-r-${i}" name="item-r-${i}" data-i="${i}" data-k="r" type="number" min="0" step="any" aria-label="Item ${i+1} rate" value="${esc(m.r)}" placeholder="Rate"/>
+    <button type="button" class="del" data-del="${i}" aria-label="Remove item ${i+1}" ${single?'disabled title="At least one item is required"':''}>✕</button>
+  </div>`).join('');
+  draw();
+}
+
+function parsePositive(val){
+  const s=String(val??'').trim();
+  if(!s) return null;
+  const n=Number(s);
+  return Number.isFinite(n)&&n>=0?n:null;
+}
+
+function draw(){
+  const money=x=>'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:2});
+  let sub=0;
+  const tableRows=items.map((m,i)=>{
+    const q=parsePositive(m.q), r=parsePositive(m.r);
+    const amt=q!==null&&r!==null?q*r:null;
+    if(amt!==null) sub+=amt;
+    return [i+1, esc(m.n), q!==null?esc(m.q):'', r!==null?esc(m.r):'', amt!==null?money(amt):''];
+  });
+  while(tableRows.length<10) tableRows.push([tableRows.length+1,'','','','']);
+  const gstPct=Math.max(0,parsePositive($('gst').value)||0);
+  const g=sub*gstPct/100;
+  const tr=(l,v)=>`<tr><td colspan="4" style="${nfeTd};text-align:right"><b>${l}</b></td><td style="${nfeTd}"><b>${v}</b></td></tr>`;
+  $('paper').innerHTML=nfePaper({
+    s:st,
+    title:TITLE,
+    noLabel:(bill?'Bill':'Quotation')+' No.',
+    no:cur?.no||'Preview',
+    date:$('date').value.split('-').reverse().join('-'),
+    leftSign:bill?'Customer Signature':'Accepted By (Customer)',
+    sigImg:sig,
+    body:`<div style="font-size:${Math.min(24,Math.max(12,parseInt(st.fontSize,10)||14))}px;line-height:1.8">Customer: <b>${esc($('cust').value)}</b> &nbsp; Phone: <b>${esc($('phone').value)}</b><br>Address / Venue: <b>${esc($('addr').value)}</b><br>Occasion: <b>${esc($('occ').value)}</b></div>`+
+      nfeTable(['S.No.','Description','Qty','Rate (₹)','Amount (₹)'],tableRows,(gstPct?tr('Subtotal',money(sub))+tr('GST '+esc(gstPct)+'%',money(g)):'')+tr('Grand Total',money(sub+g)))+
+      `<p style="font-size:13px;margin-top:10px">${esc($('note').value)}</p>`
+  });
+}
+
+document.addEventListener('input',e=>{
+  const d=e.target.dataset;
+  if(d.k && items[d.i]) items[d.i][d.k]=e.target.value;
+  draw();
+});
+
+$('rows').onclick=e=>{
+  const btn=e.target.closest('[data-del]');
+  if(!btn||items.length<=1) return;
+  items.splice(Number(btn.dataset.del),1);
+  rows();
+};
+
+$('add').onclick=()=>{items.push({n:'',q:'',r:''});rows();};
+$('new').onclick=()=>fresh(false);
+
+$('print').onclick=()=>{
+  const el=$('paper');
+  const pageH=1050, contentH=el.scrollHeight;
+  const scale=contentH>pageH?(pageH/contentH):1;
+  document.documentElement.style.setProperty('--print-scale',scale.toFixed(4));
+  window.print();
+  document.documentElement.style.removeProperty('--print-scale');
+};
+
+$('wa').onclick=()=>{
+  const money=x=>'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:2});
+  let sub=0;
+  const lines=items.filter(m=>m.n||m.q||m.r).map(m=>{
+    const q=parsePositive(m.q), r=parsePositive(m.r);
+    const amt=q!==null&&r!==null?q*r:null;
+    if(amt!==null) sub+=amt;
+    return `  • ${m.n||'Item'}${q!==null?' × '+m.q:''}${r!==null?' @ ₹'+m.r:''}${amt!==null?' = '+money(amt):''}`;
+  }).join('\n')||'  • (no items)';
+  const gstPct=Math.max(0,parsePositive($('gst').value)||0);
+  const tot=sub+(sub*gstPct/100);
+  const msg=`${bill?'🧾':'📋'} *${TITLE} – ${st.name||'New Friends Electric'}*\n━━━━━━━━━━━━━━━━━━━━\nNo: ${cur?.no||'(unsaved)'}\nCustomer: ${$('cust').value||'-'}\nPhone: ${$('phone').value||'-'}\nVenue: ${$('addr').value||'-'}\nOccasion: ${$('occ').value||'-'}\nDate: ${$('date').value.split('-').reverse().join('-')}\n\n*Items:*\n${lines}\n\n${gstPct?`Subtotal: ${money(sub)}\nGST (${gstPct}%): ${money(sub*gstPct/100)}\n`:''}*Grand Total: ${money(tot)}*${$('note').value?'\nNote: '+$('note').value:''}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
+};
+
+$('save').onclick=async()=>{
+  if(busy) return;
+  if(!$('cust').value.trim()){toast('Enter customer name',true);$('cust').focus();return;}
+  if(!navigator.onLine){toast('You are offline. Connect to save safely.',true);return;}
+  busy=true;
+  $('save').disabled=true;
+  setSyncStatus('syncing');
+  try{
+    const data={items:structuredClone(items),sig,createdAt:cur?.createdAt||Date.now()};
+    F.forEach(f=>data[f]=$(f).value);
+    const ref=doc(db,'workspaces',ws,COL,cur?.id||String(Date.now()));
+    if(cur){
+      data.no=cur.no; data.id=cur.id;
+      await setDoc(ref,data);
+      toast('✅ Updated '+data.no);
+    } else {
+      await runTransaction(db,async tx=>{
+        const c=doc(db,'workspaces',ws,'meta',CNT),s=await tx.get(c),n=(s.exists()?s.data().cnt:0)+1;
+        data.no=PRE+'-'+String(n).padStart(4,'0'); data.id=ref.id;
+        tx.set(c,{cnt:n}); tx.set(ref,data);
+      });
+      toast('✅ Saved as '+data.no);
+    }
+    cur=data;
+    $('save').textContent='💾 Update';
+    draw();
+    renderHist();
+    setSyncStatus('online');
+  }catch(e){
+    setSyncStatus('offline');
+    toast('Not saved: '+e.message,true);
+  }finally{
+    busy=false;
+    $('save').disabled=false;
+  }
+};
+
+function renderHist(){
+  if(!loadedOnce){$('hist').innerHTML='<span style="font-size:12px;color:var(--muted)">Loading history…</span>';return;}
+  if(!list.length){$('hist').innerHTML='<span style="font-size:12px;color:var(--muted)">Nothing yet</span>';return;}
+  $('hist').innerHTML=list.map((d,i)=>`
+    <div class="hist-item${cur&&cur.id===d.id?' cur':''}">
+      <button type="button" class="hist-open" data-o="${i}" title="${esc(d.no)} – ${esc(d.cust)}">${esc(d.no)} – ${esc(d.cust)} – ${esc(d.date)}</button>
+      <button type="button" class="hist-del" data-del-doc="${i}" aria-label="Delete ${esc(d.no)}">🗑</button>
+    </div>`).join('');
+}
+
+$('hist').onclick=async e=>{
+  const openBtn=e.target.closest('[data-o]');
+  if(openBtn){
+    const d=list[Number(openBtn.dataset.o)]; if(!d) return;
+    cur=d;
+    F.forEach(f=>$(f).value=cur[f]||'');
+    items=structuredClone(cur.items&&cur.items.length?cur.items:[{n:'',q:'',r:''}]);
+    setSigUI(cur.sig||'');
+    $('save').textContent='💾 Update';
+    rows();
+    renderHist();
+    scrollTo(0,0);
+    return;
+  }
+  const delBtn=e.target.closest('[data-del-doc]');
+  if(delBtn){
+    const d=list[Number(delBtn.dataset.delDoc)]; if(!d) return;
+    if(!confirm(`Delete ${d.no}?`)) return;
+    try{
+      setSyncStatus('syncing');
+      await deleteDoc(doc(db,'workspaces',ws,COL,d.id));
+      if(cur&&cur.id===d.id) fresh(true);
+      toast('Deleted '+d.no);
+      setSyncStatus('online');
+    }catch(err){
+      toast('Delete failed: '+err.message,true);
+    }
+  }
+};
+
+fresh(true);
+$('h').textContent=TITLE;
+
+if(ws){
+  onSnapshot(collection(db,'workspaces',ws,COL),q=>{
+    loadedOnce=true;
+    list=q.docs.map(d=>d.data()).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    renderHist();
+    setSyncStatus('online');
+  },e=>{
+    loadedOnce=true;
+    setSyncStatus('offline');
+    $('hist').textContent='Cannot load: '+e.message;
+  });
+}
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('./service-worker.js').catch(()=>{});});
+}
+</script>
+</body>
+</html>

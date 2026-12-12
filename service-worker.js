@@ -1,12 +1,14 @@
-const CACHE_NAME = 'road-challan-v9';
+const CACHE_NAME = 'nfe-billing-v11';
 const STATIC_ASSETS = [
+  './',
   './index.html',
   './billdoc.html',
-  './nfe-paper.js',
-  './manifest.json'
+  './nfe-paper.js?v=10',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-// Install - cache assets and activate immediately
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(STATIC_ASSETS))
@@ -14,7 +16,6 @@ self.addEventListener('install', event => {
   self.skipWaiting();
 });
 
-// Activate - delete old caches, take control immediately
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
@@ -24,13 +25,19 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Fetch - network-first for HTML (always get latest), cache-first for everything else
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
-  const isHTML = event.request.destination === 'document' || url.pathname.endsWith('.html') || url.pathname === '/';
+  if (url.origin !== self.location.origin) return;
 
-  if (isHTML) {
-    // Network-first: try to get fresh HTML, fall back to cache if offline
+  const isAppShell =
+    event.request.destination === 'document' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.json');
+
+  if (isAppShell) {
     event.respondWith(
       fetch(event.request)
         .then(response => {
@@ -40,15 +47,14 @@ self.addEventListener('fetch', event => {
           }
           return response;
         })
-        .catch(() => caches.match(event.request, {ignoreSearch: true}))
+        .catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
   } else {
-    // Cache-first for other assets (icons, manifest, fonts)
     event.respondWith(
       caches.match(event.request).then(cached => {
         if (cached) return cached;
         return fetch(event.request).then(response => {
-          if (response && response.status === 200 && response.type === 'basic') {
+          if (response && response.status === 200) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
           }
@@ -59,7 +65,6 @@ self.addEventListener('fetch', event => {
   }
 });
 
-// Notify clients when a new SW has taken over so they can prompt a reload
 self.addEventListener('message', event => {
   if (event.data === 'skipWaiting') self.skipWaiting();
 });
