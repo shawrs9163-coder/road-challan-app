@@ -1,12 +1,13 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NFE Billing</title>
 <style>body{margin:0;font-family:Arial,sans-serif;background:#0f1117;color:#e8eaf0}main{max-width:800px;margin:auto;padding:14px}input,button{font-size:15px;padding:9px;border-radius:7px;border:1px solid #2a3050;margin:3px 0;box-sizing:border-box}input{width:100%}button{cursor:pointer}a{color:#00c6ff}.r{display:grid;grid-template-columns:1fr 60px 90px 36px;gap:5px}
-#paper{background:#fff;color:#111;padding:24px;border:3px solid #14225a;margin-top:12px;font-size:13px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6px}h1{margin:0;color:#14225a}
+#paper{margin-top:14px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @page{size:A4;margin:10mm}@media print{body{background:#fff}.no{display:none}main{padding:0}}</style></head><body><main>
 <div class="no"><a href="./index.html">🏠 Home</a><h2 id="h"></h2>
 <input id="cust" placeholder="Customer name"><input id="phone" placeholder="Phone"><input id="addr" placeholder="Address / venue"><input id="occ" placeholder="Occasion"><input id="date" type="date">
 <div id="rows"></div><button id="add">+ Item</button><input id="gst" type="number" placeholder="GST % (leave empty if none)"><input id="note" placeholder="Note / advance / validity">
 <button id="save">💾 Save</button> <button id="new">New</button> <button onclick="print()">🖨 Print / PDF</button></div>
 <div id="paper"></div><div class="no"><h3>History (tap to open)</h3><div id="hist"></div></div></main>
+<script src="nfe-paper.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {getFirestore,collection,doc,onSnapshot,runTransaction,setDoc} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -29,11 +30,11 @@ function fresh(){cur=null;items=[{n:'',q:'',r:''}];F.forEach(f=>$(f).value='');$
 function rows(){$('rows').innerHTML=items.map((m,i)=>`<div class="r">${['n','q','r'].map(k=>`<input data-i="${i}" data-k="${k}" value="${esc(m[k])}" placeholder="${{n:'Item',q:'Qty',r:'Rate'}[k]}">`).join('')}<button data-del="${i}">✕</button></div>`).join('');draw();}
 function draw(){
   const sub=items.reduce((a,m)=>a+(+m.q||0)*(+m.r||0),0), g=sub*(+$('gst').value||0)/100, money=x=>'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:2});
-  const tr=(l,v)=>`<tr><td colspan="4" align="right"><b>${l}</b></td><td align="right">${v}</td></tr>`;
-  $('paper').innerHTML=`<h1>${esc(st.name||'New Friends Electric')}</h1><div>${esc(st.sub||'(R.G. Group)')}<br>Trade Reg No.: ${esc(st.reg||'1774')} | Electrical License No: ${esc(st.lic||'2022176510574')}<br>${esc(st.addr||'Bas Bagan, Kolkata, Teleni Para, West Bengal 700121')}<br>Ph: ${esc(st.phone||'9143190892 / 9831470370')}</div>
-  <h2 align="center">${TITLE}</h2><p><b>No:</b> ${esc(cur?.no||'Preview')} &nbsp; <b>Date:</b> ${esc($('date').value.split('-').reverse().join('-'))}<br><b>Customer:</b> ${esc($('cust').value)} ${esc($('phone').value)}<br>${esc($('addr').value)}<br><b>Occasion:</b> ${esc($('occ').value)}</p>
-  <table><tr><th>#</th><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>${items.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.n)}</td><td>${esc(m.q)}</td><td>${esc(m.r)}</td><td align="right">${money((+m.q||0)*(+m.r||0))}</td></tr>`).join('')}${+$('gst').value?tr('Subtotal',money(sub))+tr('GST '+esc($('gst').value)+'%',money(g)):''}${tr('Total',money(sub+g))}</table>
-  <p>${esc($('note').value)}</p><p align="right" style="margin-top:60px">${esc(st.signame||'Rakesh Shaw')}<br><b>Authorized Signatory</b></p>`;
+  const rows=items.map((m,i)=>[i+1,esc(m.n),esc(m.q),esc(m.r),m.q&&m.r?money((+m.q)*(+m.r)):'']);
+  while(rows.length<10) rows.push([rows.length+1,'','','','']);
+  const tr=(l,v)=>`<tr><td colspan="4" style="${nfeTd};text-align:right"><b>${l}</b></td><td style="${nfeTd}"><b>${v}</b></td></tr>`;
+  $('paper').innerHTML=nfePaper({s:st,title:TITLE,noLabel:(bill?'Bill':'Quotation')+' No.',no:cur?.no||'Preview',date:$('date').value.split('-').reverse().join('-'),leftSign:bill?'Customer Signature':'Accepted By (Customer)',
+    body:`<div style="font-size:14px;line-height:1.9">Customer: <b>${esc($('cust').value)}</b> &nbsp; Phone: <b>${esc($('phone').value)}</b><br>Address / Venue: <b>${esc($('addr').value)}</b><br>Occasion: <b>${esc($('occ').value)}</b></div>`+nfeTable(['S.No.','Description','Qty','Rate (₹)','Amount (₹)'],rows,(+$('gst').value?tr('Subtotal',money(sub))+tr('GST '+esc($('gst').value)+'%',money(g)):'')+tr('Grand Total',money(sub+g)))+`<p style="font-size:13px">${esc($('note').value)}</p>`});
 }
 document.addEventListener('input',e=>{const d=e.target.dataset;if(d.k)items[d.i][d.k]=e.target.value;draw();});
 $('rows').onclick=e=>{const i=e.target.dataset.del;if(i!==undefined&&items.length>1){items.splice(i,1);rows();}};

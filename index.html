@@ -1322,5 +1322,26 @@ window.addEventListener('beforeinstallprompt', (e) => {
   console.log('PWA install available');
 });
 </script>
+<script src="nfe-paper.js"></script>
+<script>
+(function(){
+  const challan=(s,c,no,sigImg)=>{
+    const e=nfeEsc, blank='______________';
+    const fill=t=>e(t||'').replace(/{vehicle}/g,`<b><u>${e(c.vehicleNo||blank)}</u></b>`).replace(/{from}/g,`<b><u>${e(c.fromCity||blank)}</u></b>`).replace(/{to}/g,`<b><u>${e(c.toCity||blank)}</u></b>`).replace(/{occasion}/g,`<b>${e(c.occasion||blank)}</b>`).replace(/{company}/g,`<b>${e(s.name)}</b>`);
+    const rows=(c.materials||[]).map((m,i)=>[i+1,e(m.n||m.name),e(m.q||m.qty)]);
+    while(rows.length<10) rows.push([rows.length+1,'','']);
+    return nfePaper({s,title:s.title||'ROAD CHALLAN',noLabel:'Challan No.',no,date:c.date,sigImg,stamp:s.stamp||'NOT FOR SALE ONLY DISPLAY',leftSign:'Received By (Name &amp; Sign)',
+      body:`<div style="font-size:14px;line-height:1.9"><div>${fill(s.body1)}</div><div>${fill(s.body2)}</div><div>Driver Name: ____________________ &nbsp; Driver Phone: ________________</div><div>${fill(s.body3)}</div></div>`+nfeTable(['S.No.','Materials','Quantity'],rows)});
+  };
+  window.render=no=>{
+    const v=id=>document.getElementById(id).value.trim();
+    document.getElementById('paper').innerHTML=challan(getS(),{vehicleNo:v('vno'),fromCity:v('from'),toCity:v('to'),occasion:v('occ'),date:fmtDate(v('dt')),materials:mats},no||'Preview',sig);
+  };
+  const oldView=window.viewC;
+  window.viewC=id=>{oldView(id);const c=challans.find(x=>x.id===id);if(c)document.getElementById('mbody').innerHTML=challan(c.settings||settings,c,c.challanNo,c.sig);};
+  render();
+  addEventListener('load',()=>render());
+})();
+</script>
 </body>
 </html>
